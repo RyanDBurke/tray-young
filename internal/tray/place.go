@@ -11,6 +11,10 @@ const (
 	scoreGap      = 10 // between a team and its score
 	columnGap     = 22 // between the teams, and before the status
 	screenGap     = 8  // from the taskbar, the icon and the screen's sides
+	chipPad       = 4  // left and right of a team, on its color
+	chipLine      = 1  // around a team's color
+	ringPad       = 6  // from the popup's sides to the ring around the user's teams
+	ringLine      = 2
 )
 
 // layout is where everything in the popup goes.
@@ -22,6 +26,7 @@ type layout struct {
 	top        int // of the first row
 	rowHeight  int
 	textHeight int
+	dpi        int
 }
 
 // scale turns a size at 100% scaling, which is 96 DPI, into pixels.
@@ -38,7 +43,7 @@ func rowsThatFit(height, textHeight, dpi int) (most, mostTight int) {
 // layOut works out the popup's size and columns. textWidth is how wide some
 // text is.
 func layOut(rows []row, tight bool, textHeight, dpi int, textWidth func(string) int) layout {
-	l := layout{sidePad: scale(sidePad, dpi), top: scale(edgePad, dpi), textHeight: textHeight}
+	l := layout{sidePad: scale(sidePad, dpi), top: scale(edgePad, dpi), textHeight: textHeight, dpi: dpi}
 	l.rowHeight = textHeight + scale(rowSpace, dpi)
 	if tight {
 		l.rowHeight = textHeight + scale(rowSpaceTight, dpi)
@@ -61,6 +66,8 @@ func layOut(rows []row, tight bool, textHeight, dpi int, textWidth func(string) 
 		}
 	}
 	if games {
+		team := max(l.width[colAway], l.width[colHome]) + 2*scale(chipPad, dpi)
+		l.width[colAway], l.width[colHome] = team, team
 		x := 0
 		for col, gap := range [columns]int{colAwayScore: scoreGap, colHome: columnGap, colHomeScore: scoreGap, colStatus: columnGap} {
 			x += scale(gap, dpi)

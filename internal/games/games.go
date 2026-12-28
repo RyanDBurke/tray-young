@@ -65,6 +65,12 @@ func (g Game) Over() bool {
 	return g.State == Final || g.State == Postponed || g.State == Canceled
 }
 
+// HasAny reports whether any of the teams is playing in the game, given their
+// abbreviations.
+func (g Game) HasAny(teams []string) bool {
+	return slices.Contains(teams, g.Away.Abbr) || slices.Contains(teams, g.Home.Abbr)
+}
+
 // StatusText returns where the game is, in a word or two: "Q3 4:44",
 // "Halftime", "Final/OT", or the tip-off time if it hasn't started. clock turns
 // a time into what the user reads, such as "7:30 PM".
@@ -110,13 +116,20 @@ func periodText(period int) string {
 	}
 }
 
-// Sorted returns the games in the order to show them, leaving list as it is:
-// live ones first, then upcoming, final, postponed and canceled, each by
-// tip-off time.
-func Sorted(list []Game) []Game {
+// Sorted returns the games in the order to show them, leaving list as it is: the
+// ones with any of teams first, then the rest. Each part has live games first,
+// then upcoming, final, postponed and canceled, by tip-off time. teams has
+// abbreviations.
+func Sorted(list []Game, teams []string) []Game {
 	place := map[State]int{Live: 0, Upcoming: 1, Final: 2, Postponed: 3, Canceled: 4}
 	sorted := slices.Clone(list)
 	slices.SortStableFunc(sorted, func(a, b Game) int {
+		if a.HasAny(teams) != b.HasAny(teams) {
+			if a.HasAny(teams) {
+				return -1
+			}
+			return 1
+		}
 		if c := cmp.Compare(place[a.State], place[b.State]); c != 0 {
 			return c
 		}

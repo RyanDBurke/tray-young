@@ -22,6 +22,10 @@ func TestLayOut(t *testing.T) {
 			t.Errorf("column %d starts at %d, too close to the one before, which ends at %d", col, l.left[col], end)
 		}
 	}
+	// A team has its color on both sides of its abbreviation.
+	if got := l.width[colAway]; got != 3*7+2*chipPad || l.width[colHome] != got {
+		t.Errorf("the teams are %d and %d wide", got, l.width[colHome])
+	}
 	// A clock or a score getting shorter mustn't change the size.
 	shorter := row{cells: [columns]string{"LAL", "8", "PHX", "9", "Q3"}}
 	if got := layOut([]row{shorter, {text: "Last night"}}, false, 15, 96, textWidth(96)); got.size != l.size {

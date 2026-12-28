@@ -6,6 +6,8 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/RyanDBurke/tray-young/internal/settings"
 )
 
 const (
@@ -15,9 +17,8 @@ const (
 	// in the ^ overflow area, like any other.
 	iconsKey = `Control Panel\NotifyIconSettings`
 
-	// ownKey is where the app keeps its own settings, and pinnedValue the path
-	// of the exe whose icon it has pinned.
-	ownKey      = `Software\TrayYoung`
+	// pinnedValue, in settings.Key, is the path of the exe whose icon the app
+	// has pinned.
 	pinnedValue = "PinnedExe"
 )
 
@@ -28,7 +29,7 @@ const (
 // It reports whether that's settled. It isn't until Windows has recorded the
 // icon, shortly after it first appears, so try again later.
 func pin(exe string) (settled bool) {
-	own, _, err := registry.CreateKey(registry.CURRENT_USER, ownKey, registry.QUERY_VALUE|registry.SET_VALUE)
+	own, _, err := registry.CreateKey(registry.CURRENT_USER, settings.Key, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {
 		return true // it couldn't be remembered, so don't pin at every start
 	}

@@ -17,6 +17,9 @@ var (
 // Menu flags.
 const (
 	MF_STRING       = 0x0000
+	MF_CHECKED      = 0x0008
+	MF_POPUP        = 0x0010 // it opens another menu
+	MF_MENUBREAK    = 0x0040 // it starts a new column
 	TPM_RIGHTBUTTON = 0x0002
 	TPM_BOTTOMALIGN = 0x0020
 	TPM_NONOTIFY    = 0x0080
@@ -32,7 +35,8 @@ func CreatePopupMenu() (windows.Handle, error) {
 	return windows.Handle(r), nil
 }
 
-// AppendMenu adds an item to a menu.
+// AppendMenu adds an item to a menu. With MF_POPUP, id is the handle of the menu
+// it opens, which is then freed along with this one.
 func AppendMenu(menu windows.Handle, flags uint32, id uintptr, text string) error {
 	p, err := windows.UTF16PtrFromString(text)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/RyanDBurke/tray-young/internal/games"
 	"github.com/RyanDBurke/tray-young/internal/refresh"
 	"github.com/RyanDBurke/tray-young/internal/win"
 )
@@ -37,8 +38,8 @@ func (p *popup) create(instance windows.Handle) {
 }
 
 // show opens the popup by the icon, or brings an open one up to date. icon is
-// where the icon is.
-func (p *popup) show(icon image.Rectangle, scores *refresh.Scores) error {
+// where the icon is, and teams the user's teams.
+func (p *popup) show(icon image.Rectangle, scores *refresh.Scores, teams []string) error {
 	work, err := win.WorkArea(icon)
 	if err != nil {
 		return err
@@ -51,7 +52,7 @@ func (p *popup) show(icon image.Rectangle, scores *refresh.Scores) error {
 		p.open, p.light, p.front = true, win.LightApps(), windows.GetForegroundWindow()
 	}
 
-	today, lastNight := popupRows(scores, time.Now(), clockText)
+	today, lastNight := popupRows(scores, time.Now(), clockText, teams)
 	var rows []row
 	var l layout
 	gap := scale(screenGap, dpi)
@@ -114,14 +115,15 @@ func (p *popup) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) u
 	return win.DefWindowProc(hwnd, msg, wParam, lParam)
 }
 
-// palette is the popup's colors, which are those of Windows' menus.
+// palette is the popup's colors, which are those of Windows' menus. chipLine is
+// around each team's color, so that a black one shows on a dark popup.
 type palette struct {
-	back, text, dim color.RGBA
+	back, text, dim, chipLine color.RGBA
 }
 
 var (
-	darkPalette  = palette{back: gray(0x2C), text: gray(0xFF), dim: gray(0xA6)}
-	lightPalette = palette{back: gray(0xF9), text: gray(0x1B), dim: gray(0x66)}
+	darkPalette  = palette{back: gray(0x2C), text: gray(0xFF), dim: gray(0xA6), chipLine: gray(0x80)}
+	lightPalette = palette{back: gray(0xF9), text: gray(0x1B), dim: gray(0x66), chipLine: gray(0xBB)}
 )
 
 func gray(level uint8) color.RGBA {
@@ -139,17 +141,57 @@ func (p *popup) draw(c win.Canvas) {
 		if r.dim {
 			col = colors.dim
 		}
-		y := l.top + i*l.rowHeight + (l.rowHeight-l.textHeight)/2
+		top := l.top + i*l.rowHeight
+		y := top + (l.rowHeight-l.textHeight)/2
 		if r.text != "" {
 			c.Text(image.Pt(l.sidePad, y), r.text, col)
 			continue
 		}
+		if r.mine {
+			pad, line := scale(ringPad, l.dpi), scale(ringLine, l.dpi)
+			ring := image.Rect(pad, top, l.size.X-pad, top+l.rowHeight)
+			if i > 0 && p.rows[i-1].mine {
+				ring.Min.Y -= line // share the line between them
+			}
+			frame(c, ring, line, col, colors.back)
+			// The star goes in the space before the status.
+			left, right := l.left[colHomeScore]+l.width[colHomeScore], l.left[colStatus]
+			c.Text(image.Pt((left+right-c.TextSize(star).X)/2, y), star, col)
+		}
 		for column, text := range r.cells {
 			x := l.left[column]
-			if column == colAwayScore || column == colHomeScore { // line up the digits
+			switch column {
+			case colAway, colHome:
+				box := image.Rect(x, y, x+l.width[column], y+l.textHeight)
+				drawTeam(c, box, scale(chipLine, l.dpi), text, col, colors.chipLine)
+				continue
+			case colAwayScore, colHomeScore: // line up the digits
 				x += l.width[column] - c.TextSize(text).X
 			}
 			c.Text(image.Pt(x, y), text, col)
 		}
 	}
+}
+
+// star marks a game of the user's teams, along with the ring around its row.
+const star = "★"
+
+// drawTeam writes a team's abbreviation in the middle of a box in its color. A
+// team without one, such as an All-Star team, is only written, in textColor.
+func drawTeam(c win.Canvas, box image.Rectangle, line int, abbr string, textColor, lineColor color.RGBA) {
+	if team, ok := games.FindTeam(abbr); ok {
+		frame(c, box, line, lineColor, team.Color)
+		textColor = gray(0xFF)
+		if team.BlackText {
+			textColor = gray(0)
+		}
+	}
+	x := box.Min.X + (box.Dx()-c.TextSize(abbr).X)/2
+	c.Text(image.Pt(x, box.Min.Y), abbr, textColor)
+}
+
+// frame fills a box, with a line of some width just inside its edges.
+func frame(c win.Canvas, box image.Rectangle, width int, line, fill color.RGBA) {
+	c.Fill(box, line)
+	c.Fill(box.Inset(width), fill)
 }

@@ -79,6 +79,24 @@ func TestParseSamples(t *testing.T) {
 	}
 }
 
+// The user's team is found in the games by its abbreviation, so the app's list
+// of teams has to match the feed's.
+func TestTeamsAreKnown(t *testing.T) {
+	for _, file := range []string{"upcoming.json", "live.json", "overtime.json", "postponed.json"} {
+		list, _, err := parse(sample(t, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range list {
+			for _, team := range []games.Team{g.Away, g.Home} {
+				if known, _ := games.FindTeam(team.Abbr); known.Team != team {
+					t.Errorf("%s: got %+v, but the app's list has %+v", file, team, known.Team)
+				}
+			}
+		}
+	}
+}
+
 func TestUsualAbbr(t *testing.T) {
 	tests := map[string]string{
 		"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS", "UTAH": "UTA", "WSH": "WAS",

@@ -15,10 +15,14 @@ func gamesOn(s refresh.Scores, now time.Time) bool {
 	return count(s.Today, games.Live) > 0 || lastNightLive(s, now) > 0
 }
 
+// maxSummary is how many characters Windows shows of an icon's text.
+const maxSummary = 127
+
 // summary is the day in a few words, such as "2 live, 1 final, 2 later". It's
 // the icon's hover text and what screen readers say. clock turns a time into
-// what the user reads, such as "7:30 PM".
-func summary(s refresh.Scores, now time.Time, clock func(time.Time) string) string {
+// what the user reads, such as "7:30 PM". Today's games of
+// the user's teams come first, as many as fit.
+func summary(s refresh.Scores, now time.Time, clock func(time.Time) string, teams []string) string {
 	if !s.TodayKnown {
 		return "Can't get today's games"
 	}
@@ -42,7 +46,25 @@ func summary(s refresh.Scores, now time.Time, clock func(time.Time) string) stri
 	if s.Err != nil && !s.Updated.IsZero() { // zero if only today's games ever loaded
 		text += " (as of " + clock(s.Updated) + ")"
 	}
-	return strings.ToUpper(text[:1]) + text[1:]
+	text = strings.ToUpper(text[:1]) + text[1:]
+	var first string
+	for _, g := range games.Sorted(s.Today, teams) {
+		next := gameText(g, clock) + ". "
+		if !g.HasAny(teams) || len(first)+len(next)+len(text) > maxSummary {
+			break
+		}
+		first += next
+	}
+	return first + text
+}
+
+// gameText is one game in a few words: "LAL 88, PHX 91, Q3 4:44", or "LAL at
+// PHX, 7:30 PM" without a score.
+func gameText(g games.Game, clock func(time.Time) string) string {
+	if g.State == games.Live || g.State == games.Final {
+		return fmt.Sprintf("%s %d, %s %d, %s", g.Away.Abbr, g.AwayScore, g.Home.Abbr, g.HomeScore, g.StatusText(clock))
+	}
+	return fmt.Sprintf("%s at %s, %s", g.Away.Abbr, g.Home.Abbr, g.StatusText(clock))
 }
 
 func lastNightLive(s refresh.Scores, now time.Time) int {
