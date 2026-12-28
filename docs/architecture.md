@@ -193,11 +193,13 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 - `build.ps1` and CI run the same checks: `gofmt`, `go vet`, `staticcheck`, `go test`, then builds for x64 and ARM64. Change both together.
 - CI keeps each build's exes for 7 days (`tray-young-x64` and `tray-young-arm64`), for trying a change on another PC.
 - CI has a read-only token, and its actions are pinned to full commit SHAs. Only the job that publishes a release can write.
+- **`main` only changes through a pull request whose CI passed**, for the maintainer too (#9). GitHub's rule looks for a check named `build`, which is the job in `ci.yml`. If that's renamed, no pull request can be merged until the rule is changed too.
 
 ## Releases
 
 - **Pushing a version tag publishes a release** (#9), such as `v0.1.0`. One with a suffix, such as `v0.1.0-rc.1`, is a prerelease, for trying the real downloads first. The tag is the only place with the version: the exe doesn't have it.
 - `release.yml` runs `ci.yml` and publishes the exes that it built, so there's one set of build steps.
 - **There's a zip for each processor**, `tray-young-x64.zip` and `tray-young-arm64.zip`, with the exe, the app's license and the font's. `SHA256SUMS.txt` has their checksums. The names have no version, so that they're the same in every release.
+- **A published release can't be changed**, neither its files nor its tag. GitHub locks them. To fix a mistake, publish a new version.
 - **The exes aren't signed**, since a certificate costs money. So Windows may warn about them, which the README covers.
 - **`docs/popup.png`**, in the README, is drawn by the app's own code from `internal/espn/testdata/live.json`, at 200% scaling and with the Lakers picked. Replace it when the popup's look changes.
