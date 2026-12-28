@@ -1,4 +1,5 @@
-// Package win has the Windows API calls that golang.org/x/sys/windows doesn't.
+// Package win has the Windows API calls, structs and constants that
+// golang.org/x/sys/windows doesn't. Names in capitals are Windows' own.
 package win
 
 import (
@@ -9,7 +10,13 @@ import (
 
 // NewLazySystemDLL loads DLLs only from the Windows System32 folder, never from
 // the current folder, so a planted DLL can't be picked up.
-var kernel32 = windows.NewLazySystemDLL("kernel32.dll")
+var (
+	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
+	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
+	shell32  = windows.NewLazySystemDLL("shell32.dll")
+	user32   = windows.NewLazySystemDLL("user32.dll")
+	uxtheme  = windows.NewLazySystemDLL("uxtheme.dll")
+)
 
 // callErr turns the error from a failed proc.Call into a Go error that names
 // the function. proc.Call always returns a non-nil error value, so callers

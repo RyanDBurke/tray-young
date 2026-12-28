@@ -21,6 +21,7 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 - **Scores are roughly current, not live.** One request a minute during games is enough, and almost none are needed otherwise (#4).
 - **ESPN's scoreboard feed** (#2). It needs no API key and has the teams, scores, clock, tip-off times and team colors. It's unofficial and can change without notice, so only the `espn` package knows its format.
 - **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern. Last night's games stay available until today's first tip-off, or all day if there are no games.
+- **The icon has two looks** (#5): an orange basketball while a game is on, and its gray outline otherwise. The text says the rest, such as how many games are later.
 - **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback.
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
@@ -34,9 +35,11 @@ tray-young/
 │   ├── espn/            fetch and parse the scoreboard (#2)
 │   ├── games/           the Game type, which games are today's (#3), their order (#6)
 │   ├── refresh/         when to fetch next; keeps the last good scores (#4)
-│   ├── tray/            icon, menu, popup, message loop (#5 to #8)
+│   ├── art/             the basketball drawing, at any size
+│   ├── tray/            icon and menu (#5), popup (#6, #7), team menu (#8)
 │   ├── settings/        the user's team and other choices (#8)
 │   └── win/             Windows API calls missing from x/sys/windows
+├── tools/appicon/       developer tool: makes the exe's icon (#5)
 ├── docs/
 ├── build.ps1            local checks and build
 └── .github/workflows/   the same checks for every pull request
@@ -90,6 +93,17 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 - Use `golang.org/x/sys/windows` when it has the function. Otherwise declare it in `internal/win`, loading the DLL with `windows.NewLazySystemDLL` (System32 only).
 - Wrap each raw call in a small typed function that returns a Go `error`. Raw `uintptr` calls stay in `internal/win`.
 - All window and tray work happens on one OS thread, locked with `runtime.LockOSThread()`. Other goroutines send work to it.
+
+## The tray icon
+
+- **`internal/art/ball.png` is the only picture.** It's the maintainer's own drawing with a white outline added, for dark taskbars. The app shrinks it to the exact size Windows asks for, and takes the gray outline from its black lines. The README shows the same file.
+- **The exe's icon** is in `cmd/tray-young/rsrc_windows_*.syso`, which `go build` links in by itself. After changing the drawing, remake them with the two commands at the top of `tools/appicon/main.go`; a test fails until you do. They run `go-winres` by version, so it isn't in `go.mod`.
+- **The size and the taskbar's color are checked at every update**, and when Windows says a setting, the display or the scaling changed. The picture is only drawn again if one of them did.
+- **Explorer restarting** empties the tray. It then broadcasts `TaskbarCreated`, and the icon is added again. Only top-level windows get that, so the hidden window is one.
+- **The icon is pinned outside the `^` overflow area once**, by setting `IsPromoted` where Windows records the icon (`HKCU\Control Panel\NotifyIconSettings`). That's undocumented, so if it stops working the icon just starts in the overflow. The pinned exe's path is kept in `HKCU\Software\TrayYoung`, so a user's later choice sticks, and an exe that has moved, which Windows takes for a new one, is pinned again.
+- **The first text is the app's name.** Windows gives screen readers an icon's first text and its current one together, as in "Tray Young 2 live, 1 final".
+- **Dark menus** use functions in `uxtheme.dll` that aren't documented. If they're missing, the menu is light.
+- **One copy at a time**, by the mutex `Local\TrayYoung`. A second one exits without a word.
 
 ## Dependencies
 

@@ -1,4 +1,4 @@
-# 🏀 Tray Young
+# <img src="internal/art/ball.png" alt="" width="32"> Tray Young
 
 NBA scores and tip-off times, right from your Windows tray.
 
@@ -6,6 +6,7 @@ NBA scores and tip-off times, right from your Windows tray.
 
 ## The plan
 
+- The icon is an orange basketball while games are on, and a gray outline of one the rest of the time.
 - Hover over the icon to see every game today, with scores or tip-off times in your time zone.
 - Click it to keep the list open.
 - Pick your team, and its game is always first and highlighted.
