@@ -26,6 +26,7 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 - **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback. It has a look of its own, a scoreboard of tiles (#15).
 - **The app draws its own menu** (#20). Windows' menus close after every pick, so choosing three teams took three trips, and they can't look like the popup. The cost is that screen readers can't read it, which was accepted.
 - **The 30 teams and their colors are built in** (#8), in `games.Teams`. The menu needs them without a connection, and a test checks that each color can be read. ESPN's own colors change now and then.
+- **It's for Windows 11.** It has never been tried on Windows 10, and the README says so (#9).
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
 
@@ -48,7 +49,7 @@ tray-young/
 ├── tools/appicon/       developer tool: makes the exe's icon (#5)
 ├── docs/
 ├── build.ps1            local checks and build
-└── .github/workflows/   the same checks for every pull request
+└── .github/workflows/   the same checks for every pull request, and releases (#9)
 ```
 
 - **A package is a responsibility, not a file type.** No `util`, `common`, `helpers` or `models`. Create a package when its issue needs it, and merge it back if it ends up tiny.
@@ -191,4 +192,12 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 - Tests never use the network.
 - `build.ps1` and CI run the same checks: `gofmt`, `go vet`, `staticcheck`, `go test`, then builds for x64 and ARM64. Change both together.
 - CI keeps each build's exes for 7 days (`tray-young-x64` and `tray-young-arm64`), for trying a change on another PC.
-- CI has a read-only token, and its actions are pinned to full commit SHAs.
+- CI has a read-only token, and its actions are pinned to full commit SHAs. Only the job that publishes a release can write.
+
+## Releases
+
+- **Pushing a version tag publishes a release** (#9), such as `v0.1.0`. One with a suffix, such as `v0.1.0-rc.1`, is a prerelease, for trying the real downloads first. The tag is the only place with the version: the exe doesn't have it.
+- `release.yml` runs `ci.yml` and publishes the exes that it built, so there's one set of build steps.
+- **There's a zip for each processor**, `tray-young-x64.zip` and `tray-young-arm64.zip`, with the exe, the app's license and the font's. `SHA256SUMS.txt` has their checksums. The names have no version, so that they're the same in every release.
+- **The exes aren't signed**, since a certificate costs money. So Windows may warn about them, which the README covers.
+- **`docs/popup.png`**, in the README, is drawn by the app's own code from `internal/espn/testdata/live.json`, at 200% scaling and with the Lakers picked. Replace it when the popup's look changes.

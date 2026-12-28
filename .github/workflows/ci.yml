@@ -1,6 +1,6 @@
 # Checks every change: formatting, vet, staticcheck, tests, then builds for
 # both processors and keeps the exes as temporary artifacts. build.ps1 runs
-# the same checks.
+# the same checks. release.yml runs this too, and publishes what it builds.
 name: CI
 
 on:
@@ -9,6 +9,7 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 # Read-only token: CI never writes to the repo.
 permissions:
@@ -62,6 +63,9 @@ jobs:
           for arch in x64 arm64; do
             case $arch in x64) goarch=amd64 ;; arm64) goarch=arm64 ;; esac
             GOARCH=$goarch go build -trimpath -ldflags "-s -w -H=windowsgui" -o "dist/$arch/tray-young.exe" ./cmd/tray-young
+            # The font's license has to come with every copy of the exe.
+            cp internal/tray/font/OFL.txt "dist/$arch/OFL.txt"
+            cp LICENSE "dist/$arch/LICENSE.txt"
           done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
