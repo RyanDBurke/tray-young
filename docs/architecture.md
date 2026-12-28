@@ -132,7 +132,7 @@ The three days are fetched separately, one request at a time and today's first. 
 - **It has to fit on the screen.** A full day needs 526 pixels at 100% scaling, or 476 with 8 rows, which is exactly what a 1080p screen has at 200%. So nothing can be made higher without making something else lower. If there's still no room, the list ends in "+N more", so the selector is always on the screen.
 - **The font is Barlow Condensed**, built into the exe and given to Windows for this program only. Its digits aren't all as wide, so scores are written one digit at a time, or they'd move as they change. It has no arrow, so that's drawn.
 - **Windows writes the text, and Go draws the shapes**, right into the picture's pixels. Windows' older drawing functions can't make smooth edges, and the newer ones would be a second library to call.
-- **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup never takes the focus, not even when it's clicked, so the overflow area stays open too.
+- **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup doesn't take the focus when it opens or a day is clicked, so the overflow area stays open too, and the user can keep typing in another app. Only a click on the gear gives it the focus (#28), since Windows then lets it pass that on to the menu. Otherwise it refuses, if the user has just typed in another app.
 - **Closing:** a timer that only runs while the popup is open closes it once the mouse has been off both the icon and the popup for 300 ms, which is enough to cross the gap between them. With the mouse, `NIN_POPUPCLOSE` is ignored: it comes as soon as the mouse leaves the icon, even if it's on its way to the popup. For the keyboard, the popup closes on that message, or when another window comes to the front.
 - **No flicker:** it's drawn out of sight and copied to the window in one step, and only when a row has changed.
 - **It follows** the taskbar's scaling and the light or dark setting for apps. The taskbar's own color is a separate setting.
@@ -150,7 +150,7 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 - **Start with Windows** is there but dimmed, and does nothing until #9.
 - **Keys:** the arrows and Tab move, and Space or Enter picks. There's an outline around the item they're on, since its fill alone is too faint to follow.
 - **It takes the focus**, unlike the popup: that's how it gets keys, and how it knows that the user clicked elsewhere. It's hidden with `ShowWindow`, which gives the focus to another window. `SetWindowPos` would leave it with the hidden menu.
-- **If it can't be shown or doesn't get the focus**, one of Windows' own menus opens instead, with only Quit, so that the user can always quit.
+- **If it can't be shown or doesn't get the focus**, a right-click opens one of Windows' own menus instead, with only Quit, so that the user can always quit. The gear leaves the popup as it is then, because that menu would have Quit right under the mouse.
 
 ## Settings
 

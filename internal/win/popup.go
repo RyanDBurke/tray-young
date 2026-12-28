@@ -83,8 +83,9 @@ func rectangle(r windows.Rect) image.Rectangle {
 }
 
 // CreatePopupWindow makes a window for a popup, hidden for now. It stays on top
-// of other windows. Unless takesFocus is set, it never takes the focus, so it
-// gets no keys. wndProc gets its messages, as made by windows.NewCallback.
+// of other windows. Unless takesFocus is set, it doesn't take the focus, so it
+// gets no keys, except by answering WM_MOUSEACTIVATE with MA_ACTIVATE. wndProc gets
+// its messages, as made by windows.NewCallback.
 func CreatePopupWindow(className *uint16, instance windows.Handle, takesFocus bool, wndProc uintptr) (windows.HWND, error) {
 	style := uintptr(wsExTopmost | wsExToolWindow)
 	if !takesFocus {

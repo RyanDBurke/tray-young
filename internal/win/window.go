@@ -43,8 +43,11 @@ const (
 	WM_APP           = 0x8000 // the first number free for a program's own messages
 )
 
-// MA_NOACTIVATE answers WM_MOUSEACTIVATE: the click mustn't take the focus.
-const MA_NOACTIVATE = 3
+// Answers to WM_MOUSEACTIVATE: whether the click gives the window the focus.
+const (
+	MA_ACTIVATE   = 1
+	MA_NOACTIVATE = 3
+)
 
 // WA_INACTIVE is the low half of WM_ACTIVATE's wParam when the focus was lost.
 const WA_INACTIVE = 0
