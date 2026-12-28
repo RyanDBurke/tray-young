@@ -50,8 +50,8 @@ type tray struct {
 	iconSize int // in pixels
 	pinTries int // left
 
-	popup    popup
-	menuOpen bool
+	popup popup
+	menu  menu
 
 	// taskbarCreated is the message Explorer broadcasts when it starts, such
 	// as after a crash. Its tray is empty then, so the icon is added again.
@@ -75,6 +75,7 @@ func Run(watch func(publish func(refresh.Scores))) error {
 	}
 	defer func() { win.DestroyIcon(t.icon) }()
 	defer t.popup.close()
+	defer t.menu.close()
 	// If this fails, the icon just doesn't come back after Explorer restarts.
 	t.taskbarCreated, _ = win.RegisterWindowMessage("TaskbarCreated")
 
@@ -121,6 +122,7 @@ func (t *tray) createWindow() error {
 	t.hwnd, err = win.CreateHiddenWindow(class, windows.StringToUTF16Ptr(appName), instance)
 	if err == nil {
 		t.popup.create(instance, t.updatePopup)
+		t.menu.create(instance, t.menuPicked)
 	}
 	return err
 }
@@ -131,6 +133,7 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 	// Windows can also send it when the display scaling changes.
 	if t.taskbarCreated != 0 && msg == t.taskbarCreated {
 		t.closePopup()
+		t.menu.close()
 		t.added = false
 		t.update()
 		if !t.added { // keep trying
@@ -143,7 +146,7 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		// The low half of lParam says what happened.
 		switch uint32(lParam & 0xFFFF) {
 		case win.WM_CONTEXTMENU: // right-click, or Shift+F10
-			t.showMenu()
+			t.openMenu()
 		case win.NIN_POPUPOPEN:
 			t.openPopup(wParam)
 		case win.NIN_POPUPCLOSE:
@@ -169,6 +172,7 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		return 0
 	case win.WM_SETTINGCHANGE, win.WM_DISPLAYCHANGE, win.WM_DPICHANGED:
 		t.closePopup()                     // its colors, size and place may be wrong now
+		t.menu.close()                     // and so may the menu's
 		t.popup.failed = t.popup.hwnd == 0 // if showing it failed, it may work now
 		t.update()                         // the icon's size may be different
 		return 0
@@ -236,7 +240,7 @@ func (t *tray) tipFlags() uint32 {
 // openPopup opens the popup, as Windows has asked for. anchor is the position
 // that came with the message.
 func (t *tray) openPopup(anchor uintptr) {
-	if t.popup.open || t.popup.failed || t.menuOpen {
+	if t.popup.open || t.popup.failed || t.menu.open {
 		return
 	}
 	icon, err := t.iconRect()
@@ -250,7 +254,15 @@ func (t *tray) openPopup(anchor uintptr) {
 	if byKeyboard && image.Pt(x, y) != icon.Min {
 		return
 	}
-	err = t.popup.openAt(icon, byKeyboard)
+	t.showPopup(icon, byKeyboard)
+}
+
+// showPopup shows the popup by the icon.
+func (t *tray) showPopup(icon image.Rectangle, byKeyboard bool) {
+	if t.popup.open || t.popup.failed {
+		return
+	}
+	err := t.popup.openAt(icon, byKeyboard)
 	if err == nil {
 		// Without the timer, nothing might close it.
 		err = win.SetTimer(t.hwnd, popupTimer, popupInterval)
@@ -260,6 +272,12 @@ func (t *tray) openPopup(anchor uintptr) {
 		return
 	}
 	t.updatePopup()
+	if t.popup.open && !mouseIn(icon) && !mouseIn(t.popup.at) {
+		// It comes from the menu's See games, picked with the keyboard or farther out
+		// than the popup reaches. The mouse can't leave where it isn't, so this
+		// closes it when another window comes to the front.
+		t.popup.byKeyboard = true
+	}
 }
 
 // updatePopup brings the open popup up to date.
@@ -318,6 +336,7 @@ func (t *tray) add() {
 
 func (t *tray) remove() {
 	t.closePopup()
+	t.menu.close()
 	if t.added {
 		nid := t.data()
 		win.ShellNotifyIcon(win.NIM_DELETE, &nid)

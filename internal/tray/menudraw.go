@@ -1,0 +1,121 @@
+package tray
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"slices"
+
+	"github.com/RyanDBurke/tray-young/internal/games"
+)
+
+// Sizes in the menu at 100% scaling, in pixels.
+const (
+	rowPad       = 10 // left and right in the Start with Windows row
+	switchWidth  = 30
+	switchHeight = 16
+	switchPad    = 3 // around its knob
+	buttonInset  = 2 // from a button's edge to the line around a lit one's text
+
+	fadedAlpha = 0xA6 // how much a team that can't be picked fades
+)
+
+// menu draws the whole menu. teams are the user's, and lit is the item that the
+// mouse or the keyboard is on.
+func (p painter) menu(l menuLayout, teams []string, lit menuItem) {
+	p.Fill(p.back)
+
+	p.write(p.fonts.notice, l.head, 0, "My teams", p.text)
+	if lit >= 0 && lit < teamCount {
+		p.write(p.fonts.day, l.head, 2, games.Teams[lit].Name, p.text)
+	} else {
+		p.write(p.fonts.day, l.head, 2, fmt.Sprintf("%d of %d", len(teams), maxTeams), p.dim)
+	}
+	for i, team := range games.Teams {
+		p.menuTeam(team.Abbr, l.items[i], teams, menuItem(i) == lit)
+	}
+	p.startRow(l.items[startItem], lit == startItem)
+
+	p.box(l.bar, pickerRadius, p.fill)
+	clearColor := p.text
+	if len(teams) == 0 {
+		clearColor = p.dim
+	}
+	p.menuButton("Clear teams", l.items[clearItem], clearColor, lit == clearItem)
+	p.menuButton("Quit app", l.items[quitItem], p.text, lit == quitItem)
+	// See games is what most people want next, so it looks like the popup's
+	// chosen day.
+	p.box(l.items[gamesItem], dayRadius, p.text)
+	p.menuButton("See games", l.items[gamesItem], p.back, lit == gamesItem)
+}
+
+// menuTeam draws a team. The user's have a border and a star, like their games in
+// the popup.
+func (p painter) menuTeam(abbr string, box image.Rectangle, teams []string, lit bool) {
+	mine := slices.Contains(teams, abbr)
+	behind := p.back
+	if lit {
+		behind = p.fill
+		p.box(box, tileRadius, behind)
+	}
+	switch {
+	case mine:
+		p.outline(box, tileRadius, mineLine, p.text)
+		if lit {
+			// The border is the same either way, so there's another inside it.
+			p.outline(box.Inset(p.scale(mineLine+1)), tileRadius-mineLine-1, tileLine, p.upcoming)
+		}
+	case lit:
+		p.outline(box, tileRadius, tileLine, p.upcoming)
+	default:
+		p.outline(box, tileRadius, tileLine, p.over)
+	}
+
+	chip := box
+	chip.Min.X += p.scale(tilePad)
+	chip.Max.X = chip.Min.X + p.scale(chipWidth)
+	chip.Min.Y += (box.Dy() - p.scale(chipHeight)) / 2
+	chip.Max.Y = chip.Min.Y + p.scale(chipHeight)
+	p.chip(abbr, chip, p.text)
+	if mine {
+		star := box
+		star.Max.X -= p.scale(tilePad)
+		p.drawStar(textIn(star, p.star.Rect.Size(), 2))
+	} else if len(teams) >= maxTeams {
+		behind.A = fadedAlpha
+		p.box(chip.Inset(-p.scale(chipLine)), 0, behind)
+	}
+}
+
+// startRow draws Start with Windows, with its switch off.
+//
+// Issue #9: it's dimmed because it does nothing yet
+func (p painter) startRow(box image.Rectangle, lit bool) {
+	line := p.over
+	if lit {
+		line = p.upcoming
+		p.box(box, tileRadius, p.fill)
+	}
+	p.outline(box, tileRadius, tileLine, line)
+	inside := box
+	inside.Min.X += p.scale(rowPad)
+	inside.Max.X -= p.scale(rowPad)
+	p.write(p.fonts.day, inside, 0, "Start with Windows", p.dim)
+
+	knob := inside
+	knob.Min.X = knob.Max.X - p.scale(switchWidth)
+	knob.Min.Y += (box.Dy() - p.scale(switchHeight)) / 2
+	knob.Max.Y = knob.Min.Y + p.scale(switchHeight)
+	p.outline(knob, switchHeight/2, tileLine, p.upcoming)
+	knob = knob.Inset(p.scale(switchPad))
+	knob.Max.X = knob.Min.X + knob.Dy()
+	p.box(knob, switchHeight/2-switchPad, p.dim)
+}
+
+// menuButton writes a button's text, with a line around it if it's lit.
+func (p painter) menuButton(text string, box image.Rectangle, col color.NRGBA, lit bool) {
+	if lit {
+		p.outline(box.Inset(p.scale(buttonInset)), dayRadius-buttonInset, tileLine, col)
+	}
+	p.write(p.fonts.day, box, 1, text, col)
+}

@@ -1,6 +1,7 @@
 package tray
 
 import (
+	"fmt"
 	"image"
 	"testing"
 )
@@ -153,19 +154,15 @@ func TestPlace(t *testing.T) {
 	}
 }
 
-// Wherever the icon is, the popup is all on the screen and clear of the icon,
-// has every game of a full day, and keeps the day selector in the same place
-// whichever day is shown.
-func TestPopupFits(t *testing.T) {
-	screens := []struct {
+// forEachScreen calls test for the usual screens at each scaling they're used at,
+// with the taskbar on any side and with the icon in the overflow area.
+func forEachScreen(test func(name string, dpi int, icon, work image.Rectangle)) {
+	for _, screen := range []struct {
 		size   image.Point
 		maxDPI int
 	}{
 		{image.Pt(1366, 768), 120}, {image.Pt(1920, 1080), 192}, {image.Pt(2560, 1440), 240}, {image.Pt(3840, 2160), 288},
-	}
-	const message = "Scores from 8:15 PM. 1 game couldn't be read"
-
-	for _, screen := range screens {
+	} {
 		for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
 			if dpi > screen.maxDPI {
 				continue
@@ -179,44 +176,54 @@ func TestPopupFits(t *testing.T) {
 				"right, top": {image.Rect(w-bar, 200, w, 200+bar), image.Rect(0, 0, w-bar, h)},
 				"overflow":   {image.Rect(w-400, h-3*bar, w-400+bar, h-2*bar), image.Rect(0, 0, w, h-bar)},
 			} {
-				gap := scale(screenGap, dpi)
-				rows := roomForRows(at.work.Dy()-2*gap, dpi)
-				// A row for each of the user's games on a full day takes 526 pixels at
-				// 100%, and the gaps 16. The usual 1080p at 200% and 1440p at 250% have
-				// less.
-				if small := at.work.Dy()*96/dpi < 526+16; (rows < fullRows) != small {
-					t.Errorf("%v at %d DPI, %s: room for %d rows", screen.size, dpi, name, rows)
-				}
-				var selector image.Rectangle // on the screen
-				for _, v := range []view{
-					night(15, 0, message), night(15, 1, message), night(15, 2, message), night(15, 3, message),
-					night(15, 1, ""), night(7, 0, ""), night(1, 0, ""), night(0, 0, ""),
-				} {
-					v = v.fit(rows)
-					if n := len(v.tiles); n > 0 && v.tiles[n-1].more != "" {
-						t.Errorf("%v at %d DPI, %s: no room for %d games in %d rows", screen.size, dpi, name, len(v.tiles), rows)
-					}
-					room, daysOnTop := place(roomSize(rows, dpi), at.icon, at.work, gap)
-					l := layOut(v, daysOnTop, dpi)
-					got := shorten(room, l.size.Y, daysOnTop)
-
-					if !got.In(at.work) || got.Overlaps(at.icon) {
-						t.Errorf("%v at %d DPI, %s, %d games: %v isn't on the screen or covers the icon", screen.size, dpi, name, len(v.tiles), got)
-					}
-					if got.Size() != l.size {
-						t.Errorf("%v at %d DPI, %s, %d games: the size is %v, want %v", screen.size, dpi, name, len(v.tiles), got.Size(), l.size)
-					}
-					days := l.picker.Add(got.Min)
-					if selector.Empty() {
-						selector = days
-					}
-					if days != selector {
-						t.Errorf("%v at %d DPI, %s, %d games: the selector moved from %v to %v", screen.size, dpi, name, len(v.tiles), selector, days)
-					}
-				}
+				test(fmt.Sprintf("%v at %d DPI, %s", screen.size, dpi, name), dpi, at.icon, at.work)
 			}
 		}
 	}
+}
+
+// Wherever the icon is, the popup is all on the screen and clear of the icon,
+// has every game of a full day, and keeps the day selector in the same place
+// whichever day is shown.
+func TestPopupFits(t *testing.T) {
+	const message = "Scores from 8:15 PM. 1 game couldn't be read"
+	forEachScreen(func(name string, dpi int, icon, work image.Rectangle) {
+		gap := scale(screenGap, dpi)
+		rows := roomForRows(work.Dy()-2*gap, dpi)
+		// A row for each of the user's games on a full day takes 526 pixels at
+		// 100%, and the gaps 16. The usual 1080p at 200% and 1440p at 250% have
+		// less.
+		if small := work.Dy()*96/dpi < 526+16; (rows < fullRows) != small {
+			t.Errorf("%s: room for %d rows", name, rows)
+		}
+		var selector image.Rectangle // on the screen
+		for _, v := range []view{
+			night(15, 0, message), night(15, 1, message), night(15, 2, message), night(15, 3, message),
+			night(15, 1, ""), night(7, 0, ""), night(1, 0, ""), night(0, 0, ""),
+		} {
+			v = v.fit(rows)
+			if n := len(v.tiles); n > 0 && v.tiles[n-1].more != "" {
+				t.Errorf("%s: no room for %d games in %d rows", name, len(v.tiles), rows)
+			}
+			room, daysOnTop := place(roomSize(rows, dpi), icon, work, gap)
+			l := layOut(v, daysOnTop, dpi)
+			got := shorten(room, l.size.Y, daysOnTop)
+
+			if !got.In(work) || got.Overlaps(icon) {
+				t.Errorf("%s, %d games: %v isn't on the screen or covers the icon", name, len(v.tiles), got)
+			}
+			if got.Size() != l.size {
+				t.Errorf("%s, %d games: the size is %v, want %v", name, len(v.tiles), got.Size(), l.size)
+			}
+			days := l.picker.Add(got.Min)
+			if selector.Empty() {
+				selector = days
+			}
+			if days != selector {
+				t.Errorf("%s, %d games: the selector moved from %v to %v", name, len(v.tiles), selector, days)
+			}
+		}
+	})
 }
 
 // On a screen too small for a full day, the selector is still on it.

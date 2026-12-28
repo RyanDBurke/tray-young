@@ -43,7 +43,7 @@ type popup struct {
 // create makes the popup's window, hidden.
 func (p *popup) create(instance windows.Handle, dayPicked func()) {
 	var err error
-	p.hwnd, err = win.CreatePopupWindow(windows.StringToUTF16Ptr("TrayYoungPopup"), instance, windows.NewCallback(p.wndProc))
+	p.hwnd, err = win.CreatePopupWindow(windows.StringToUTF16Ptr("TrayYoungPopup"), instance, false, windows.NewCallback(p.wndProc))
 	p.failed = err != nil
 	p.dayPicked = dayPicked
 }

@@ -27,6 +27,7 @@ func TestStructSizes(t *testing.T) {
 		{"MONITORINFO", unsafe.Sizeof(MONITORINFO{}), 40},
 		{"LOGFONTW", unsafe.Sizeof(LOGFONTW{}), 92},
 		{"PAINTSTRUCT", unsafe.Sizeof(PAINTSTRUCT{}), 72},
+		{"TRACKMOUSEEVENT", unsafe.Sizeof(TRACKMOUSEEVENT{}), 24},
 	}
 	for _, tt := range tests {
 		if tt.got != tt.want {

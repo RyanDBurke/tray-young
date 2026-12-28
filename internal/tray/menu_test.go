@@ -1,67 +1,53 @@
 package tray
 
 import (
+	"image"
 	"slices"
 	"testing"
 
 	"github.com/RyanDBurke/tray-young/internal/games"
+	"github.com/RyanDBurke/tray-young/internal/win"
 )
 
-func TestTeamItems(t *testing.T) {
-	for _, teams := range [][]string{nil, {"ATL"}, {"BOS", "GSW", "WAS"}} {
-		items := teamItems(teams)
-		if len(items) != 31 || items[0].text != "None" || items[0].checked != (len(teams) == 0) {
-			t.Fatalf("%q: got %d items, the first %+v", teams, len(items), items[0])
-		}
-		for i, item := range items {
-			if item.newColumn != (i == 16) {
-				t.Errorf("%q, item %d: newColumn is %v", item.text, i, item.newColumn)
-			}
-			if i == 0 {
-				continue
-			}
-			// Each item has to stand for the team it names.
-			picked, ok := pickTeams(nil, item.id)
-			if !ok || len(picked) != 1 {
-				t.Fatalf("%q stands for %q, %v", item.text, picked, ok)
-			}
-			if info, _ := games.FindTeam(picked[0]); info.Name != item.text {
-				t.Errorf("%q stands for %q", item.text, picked)
-			}
-			if full := len(teams) == maxTeams; item.off != (full && !item.checked) {
-				t.Errorf("%q: %q has off %v", teams, item.text, item.off)
-			}
-			if item.checked != slices.Contains(teams, picked[0]) {
-				t.Errorf("%q: %q has checked %v", teams, item.text, item.checked)
-			}
-		}
+func teamItem(t *testing.T, abbr string) menuItem {
+	t.Helper()
+	i := slices.IndexFunc(games.Teams, func(t games.TeamInfo) bool { return t.Abbr == abbr })
+	if i < 0 {
+		t.Fatalf("there's no team %q", abbr)
+	}
+	return menuItem(i)
+}
+
+func TestTeamCount(t *testing.T) {
+	if len(games.Teams) != teamCount {
+		t.Errorf("the menu has room for %d teams, and there are %d", teamCount, len(games.Teams))
 	}
 }
 
-func TestPickTeams(t *testing.T) {
-	id := func(abbr string) uint32 {
-		return menuNoTeam + 1 + uint32(slices.IndexFunc(games.Teams, func(t games.TeamInfo) bool { return t.Abbr == abbr }))
-	}
+func TestPickItem(t *testing.T) {
+	bos, den, okc := teamItem(t, "BOS"), teamItem(t, "DEN"), teamItem(t, "OKC")
 	tests := []struct {
 		name  string
 		teams []string
-		id    uint32
+		item  menuItem
 		want  []string
 		ok    bool
 	}{
-		{"the first", nil, id("OKC"), []string{"OKC"}, true},
-		{"another", []string{"OKC"}, id("BOS"), []string{"BOS", "OKC"}, true},
-		{"one of them again", []string{"BOS", "DEN", "OKC"}, id("DEN"), []string{"BOS", "OKC"}, true},
-		{"the only one again", []string{"OKC"}, id("OKC"), nil, true},
-		{"one too many", []string{"BOS", "DEN", "OKC"}, id("ATL"), []string{"BOS", "DEN", "OKC"}, false},
-		{"None", []string{"BOS", "OKC"}, menuNoTeam, nil, true},
-		{"Quit", []string{"OKC"}, menuQuit, []string{"OKC"}, false},
-		{"nothing", []string{"OKC"}, 0, []string{"OKC"}, false},
-		{"after the last", []string{"OKC"}, menuNoTeam + 31, []string{"OKC"}, false},
+		{"the first", nil, okc, []string{"OKC"}, true},
+		{"another", []string{"OKC"}, bos, []string{"BOS", "OKC"}, true},
+		{"one of them again", []string{"BOS", "DEN", "OKC"}, den, []string{"BOS", "OKC"}, true},
+		{"the only one again", []string{"OKC"}, okc, nil, true},
+		{"one too many", []string{"BOS", "DEN", "OKC"}, 0, []string{"BOS", "DEN", "OKC"}, false},
+		{"Clear teams", []string{"BOS", "OKC"}, clearItem, nil, true},
+		{"Clear teams without any", nil, clearItem, nil, false},
+		{"Start with Windows", []string{"OKC"}, startItem, []string{"OKC"}, false},
+		{"See games", []string{"OKC"}, gamesItem, []string{"OKC"}, false},
+		{"Quit app", []string{"OKC"}, quitItem, []string{"OKC"}, false},
+		{"nothing", []string{"OKC"}, noItem, []string{"OKC"}, false},
 	}
 	for _, tt := range tests {
 		before := slices.Clone(tt.teams)
-		if got, ok := pickTeams(tt.teams, tt.id); !slices.Equal(got, tt.want) || ok != tt.ok {
+		if got, ok := pickItem(tt.teams, tt.item); !slices.Equal(got, tt.want) || ok != tt.ok {
 			t.Errorf("%s: got %q, %v; want %q, %v", tt.name, got, ok, tt.want, tt.ok)
 		}
 		if !slices.Equal(tt.teams, before) {
@@ -76,5 +62,144 @@ func TestRealTeams(t *testing.T) {
 	}
 	if got, want := realTeams([]string{"OKC", "DEN", "BOS", "ATL"}), []string{"ATL", "BOS", "DEN"}; !slices.Equal(got, want) {
 		t.Errorf("too many: got %q, want %q", got, want)
+	}
+}
+
+func TestLayOutMenu(t *testing.T) {
+	if got, want := layOutMenu(96).size, image.Pt(372, 348); got != want {
+		t.Errorf("the size is %v, want %v", got, want)
+	}
+	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+		l := layOutMenu(dpi)
+		inside := image.Rectangle{Max: l.size}.Inset(scale(pad, dpi))
+		for i, box := range l.items {
+			if box.Empty() || !box.In(inside) || box.Overlaps(l.head) {
+				t.Errorf("%d DPI: item %d is at %v, in %v", dpi, i, box, inside)
+			}
+			for j, other := range l.items[:i] {
+				if box.Overlaps(other) {
+					t.Errorf("%d DPI: items %d and %d overlap", dpi, j, i)
+				}
+			}
+			for _, at := range []image.Point{box.Min, box.Max.Sub(image.Pt(1, 1)), box.Min.Add(box.Max).Div(2)} {
+				if got := l.itemAt(at); got != menuItem(i) {
+					t.Errorf("%d DPI: %v is on item %d, want %d", dpi, at, got, i)
+				}
+			}
+		}
+		for _, item := range []menuItem{clearItem, gamesItem, quitItem} {
+			if !l.items[item].In(l.bar) {
+				t.Errorf("%d DPI: item %d isn't in the bar", dpi, item)
+			}
+		}
+		for _, at := range []image.Point{{}, {-1, -1}, l.size, l.head.Min, {l.items[0].Max.X, l.items[0].Min.Y}} {
+			if got := l.itemAt(at); got != noItem {
+				t.Errorf("%d DPI: %v is on item %d, want none", dpi, at, got)
+			}
+		}
+	}
+}
+
+// See games opens the popup, whose Today is then under the mouse. So the popup
+// stays open, and a double click doesn't pick another day.
+func TestSeeGamesIsWhereTodayIs(t *testing.T) {
+	bottomTaskbar := 0
+	forEachScreen(func(name string, dpi int, icon, work image.Rectangle) {
+		if icon.Min.Y < work.Max.Y {
+			return // the menu's buttons are always at the bottom, and the days may not be
+		}
+		bottomTaskbar++
+		gap := scale(screenGap, dpi)
+		m := layOutMenu(dpi)
+		menuAt, _ := place(m.size, icon, work, gap)
+		room, daysOnTop := place(roomSize(roomForRows(work.Dy()-2*gap, dpi), dpi), icon, work, gap)
+		for _, v := range []view{night(0, 0, ""), night(4, 1, ""), night(15, 3, "old")} {
+			l := layOut(v.fit(roomForRows(work.Dy()-2*gap, dpi)), daysOnTop, dpi)
+			popupAt := shorten(room, l.size.Y, daysOnTop)
+			if button, day := m.items[gamesItem].Add(menuAt.Min), l.days[today].Add(popupAt.Min); button != day {
+				t.Errorf("%s, %d games: See games is at %v, and Today at %v", name, len(v.tiles), button, day)
+			}
+		}
+	})
+	if bottomTaskbar == 0 {
+		t.Error("no screen has the taskbar at the bottom")
+	}
+}
+
+// Wherever the icon is, the whole menu is on the screen and clear of the icon.
+func TestMenuFits(t *testing.T) {
+	forEachScreen(func(name string, dpi int, icon, work image.Rectangle) {
+		size := layOutMenu(dpi).size
+		at, _ := place(size, icon, work, scale(screenGap, dpi))
+		if at.Size() != size || !at.In(work) || at.Overlaps(icon) {
+			t.Errorf("%s: %v isn't on the screen %v, or covers the icon %v", name, at, work, icon)
+		}
+	})
+}
+
+func TestKeyItem(t *testing.T) {
+	tests := []struct {
+		name string
+		from menuItem
+		key  int
+		back bool
+		want menuItem
+	}{
+		{"the first key", noItem, win.VK_DOWN, false, 0},
+		{"Tab first", noItem, win.VK_TAB, false, 0},
+		{"another key first", noItem, 'A', false, noItem},
+		{"another key", 7, 'A', false, 7},
+		{"right", 0, win.VK_RIGHT, false, 1},
+		{"right at the end of a row", 4, win.VK_RIGHT, false, 4},
+		{"left", 6, win.VK_LEFT, false, 5},
+		{"left at the start of a row", 5, win.VK_LEFT, false, 5},
+		{"down", 3, win.VK_DOWN, false, 8},
+		{"up", 8, win.VK_UP, false, 3},
+		{"up from the top", 3, win.VK_UP, false, 3},
+		{"down from the first of the last row", 25, win.VK_DOWN, false, startItem},
+		{"down from the last team", 29, win.VK_DOWN, false, startItem},
+		{"right from the last team", 29, win.VK_RIGHT, false, 29},
+		{"up to the teams", startItem, win.VK_UP, false, 25},
+		{"left in the row", startItem, win.VK_LEFT, false, startItem},
+		{"right in the row", startItem, win.VK_RIGHT, false, startItem},
+		{"down to the buttons", startItem, win.VK_DOWN, false, gamesItem},
+		{"to the right button", gamesItem, win.VK_RIGHT, false, quitItem},
+		{"right from the last button", quitItem, win.VK_RIGHT, false, quitItem},
+		{"to the left button", gamesItem, win.VK_LEFT, false, clearItem},
+		{"left from the first button", clearItem, win.VK_LEFT, false, clearItem},
+		{"up from the buttons", quitItem, win.VK_UP, false, startItem},
+		{"down from the bottom", quitItem, win.VK_DOWN, false, quitItem},
+		{"Tab", 29, win.VK_TAB, false, startItem},
+		{"Tab from the end", quitItem, win.VK_TAB, false, 0},
+		{"Shift+Tab", startItem, win.VK_TAB, true, 29},
+		{"Shift+Tab from the start", 0, win.VK_TAB, true, quitItem},
+	}
+	for _, tt := range tests {
+		if got := keyItem(tt.from, tt.key, tt.back); got != tt.want {
+			t.Errorf("%s: got %d, want %d", tt.name, got, tt.want)
+		}
+	}
+}
+
+// The arrows alone reach everything, and no key leaves the menu.
+func TestArrowsReachEverything(t *testing.T) {
+	seen := map[menuItem]bool{}
+	next := []menuItem{0}
+	for len(next) > 0 {
+		from := next[0]
+		next = next[1:]
+		if from < 0 || from >= itemCount {
+			t.Fatalf("a key goes to item %d", from)
+		}
+		if seen[from] {
+			continue
+		}
+		seen[from] = true
+		for _, key := range []int{win.VK_LEFT, win.VK_RIGHT, win.VK_UP, win.VK_DOWN} {
+			next = append(next, keyItem(from, key, false))
+		}
+	}
+	if len(seen) != int(itemCount) {
+		t.Errorf("the arrows reach %d of %d items", len(seen), itemCount)
 	}
 }
