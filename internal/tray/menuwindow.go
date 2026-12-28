@@ -180,21 +180,20 @@ func (t *tray) openMenu() {
 		}
 		icon = image.Rect(int(at.X), int(at.Y), int(at.X)+1, int(at.Y)+1)
 	}
-	t.showMenu(icon)
-}
-
-// showMenu shows the menu by the icon, or Windows' own if it can't.
-func (t *tray) showMenu(icon image.Rectangle) {
 	if t.menu.openAt(icon, t.teams) != nil {
 		t.plainMenu()
 	}
 }
 
-// popupToMenu shows the menu in place of the popup.
+// popupToMenu shows the menu in place of the popup. If it can't, the popup stays:
+// Windows' own menu would put Quit right under the mouse, and a right-click on the
+// icon still opens it.
 func (t *tray) popupToMenu() {
-	icon := t.popup.icon
+	if t.menu.openAt(t.popup.icon, t.teams) != nil {
+		return
+	}
+	// Only now, because the popup had to pass the focus on to the menu.
 	t.closePopup()
-	t.showMenu(icon)
 	t.menu.clicksFrom = afterDoubleClick()
 }
 

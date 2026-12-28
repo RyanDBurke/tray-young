@@ -132,6 +132,11 @@ func (p *popup) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) u
 	case win.WM_ERASEBKGND:
 		return 1 // draw covers everything, and erasing first would flicker
 	case win.WM_MOUSEACTIVATE:
+		// Windows only lets the menu take the focus if the popup has it. No
+		// other click takes it from what the user is doing.
+		if p.open && mouseIn(p.layout.gear.Add(p.at.Min)) {
+			return win.MA_ACTIVATE
+		}
 		return win.MA_NOACTIVATE
 	case win.WM_LBUTTONDOWN:
 		// lParam is where, from the popup's top left corner.
