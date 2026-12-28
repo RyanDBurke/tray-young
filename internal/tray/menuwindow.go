@@ -3,12 +3,14 @@ package tray
 import (
 	"errors"
 	"image"
+	"os"
 	"time"
 
 	"golang.org/x/sys/windows"
 
 	"github.com/RyanDBurke/tray-young/internal/art"
 	"github.com/RyanDBurke/tray-young/internal/settings"
+	"github.com/RyanDBurke/tray-young/internal/startup"
 	"github.com/RyanDBurke/tray-young/internal/win"
 )
 
@@ -21,6 +23,7 @@ type menu struct {
 	// Only set while it's open.
 	open   bool
 	teams  []string // the user's
+	starts bool     // the app starts with Windows
 	lit    menuItem // the one the mouse or the keyboard is on
 	mouse  image.Point
 	inside bool // the mouse is in it, and Windows will say when it leaves
@@ -61,7 +64,7 @@ func (m *menu) openAt(icon image.Rectangle, teams []string) error {
 	l := layOutMenu(dpi)
 	at, _ := place(l.size, icon, work, scale(screenGap, dpi))
 	*m = menu{
-		hwnd: m.hwnd, picked: m.picked, open: true, teams: teams, lit: noItem, mouse: image.Pt(-1, -1),
+		hwnd: m.hwnd, picked: m.picked, open: true, teams: teams, starts: startup.On(), lit: noItem, mouse: image.Pt(-1, -1),
 		icon: icon, at: at, layout: l, dpi: dpi, fonts: fonts, shapes: shapes{}, star: art.Star(scale(starSize, dpi)), light: win.LightApps(),
 	}
 	if err := m.show(); err != nil {
@@ -166,7 +169,7 @@ func (m *menu) draw(c win.Canvas) {
 	if m.light {
 		colors = lightPalette
 	}
-	painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}.menu(m.layout, m.teams, m.lit)
+	painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}.menu(m.layout, m.teams, m.starts, m.lit)
 }
 
 // openMenu opens the menu, as Windows has asked for.
@@ -223,7 +226,11 @@ func (t *tray) menuPicked(item menuItem) {
 		t.menuToPopup()
 		return
 	case startItem:
-		// Issue #9: turn Start with Windows on or off
+		if exe, err := os.Executable(); err == nil {
+			_ = startup.Set(exe, !t.menu.starts, time.Now()) // if it fails, the switch stays as it is
+		}
+		t.menu.starts = startup.On()
+		_ = t.menu.show() // if it fails, only the picture is old
 		return
 	}
 	teams, ok := pickItem(t.teams, item)

@@ -43,6 +43,7 @@ tray-young/
 │   ├── tray/            icon (#5), popup (#6, #15, #19), menu (#8, #20)
 │   │   └── font/        the popup's font and its license (#15)
 │   ├── settings/        what the user has chosen: their teams (#8)
+│   ├── startup/         starting with Windows (#27)
 │   └── win/             Windows API calls missing from x/sys/windows
 ├── tools/appicon/       developer tool: makes the exe's icon (#5)
 ├── docs/
@@ -147,10 +148,20 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 - **It stays open while teams are picked**, and each pick is saved right away, so the button isn't called Save or Done. Esc or a click elsewhere closes it.
 - **See games goes to the popup**, to see the picks right away. It looks like the popup's chosen day, and the two bars are in the same place with the taskbar at the bottom, so the mouse is already on the popup. Where it isn't, or if the keyboard picked See games, the popup stays until another window comes to the front. **Quit app** says "app" because a plain Quit looked like the way out of the menu. It's in red, since it closes the app (#29).
 - **A click too many can't quit the app.** The gear and See games are in the same place with the taskbar at the bottom, so clicking there again only goes back and forth, and Quit app is at the other end. A test checks that the gear is never over Quit app or Clear teams. Clicks are also ignored for as long as a double click can take after the popup and the menu change places.
-- **Start with Windows** is there but dimmed, and does nothing until #9.
+- **Start with Windows** shows what Windows' own switch does (#27). That's read each time the menu opens, which is enough: the menu closes when the user goes to Windows' settings.
 - **Keys:** the arrows and Tab move, and Space or Enter picks. There's an outline around the item they're on, since its fill alone is too faint to follow.
 - **It takes the focus**, unlike the popup: that's how it gets keys, and how it knows that the user clicked elsewhere. It's hidden with `ShowWindow`, which gives the focus to another window. `SetWindowPos` would leave it with the hidden menu.
 - **If it can't be shown or doesn't get the focus**, a right-click opens one of Windows' own menus instead, with only Quit, so that the user can always quit. The gear leaves the popup as it is then, because that menu would have Quit right under the mouse.
+
+## Starting with Windows
+
+`internal/startup` does it (#27), with two keys under `HKCU\Software\Microsoft\Windows\CurrentVersion`. Neither needs an administrator.
+
+- **`Run`** has the command that Windows runs, which can be 260 characters. If the exe's path is longer, the app can't start with Windows, and the switch stays off.
+- **`Explorer\StartupApproved\Run`** has a mark for whether it's on. It's the one that Windows' own switches in Settings and Task Manager change. That's undocumented: the first byte is even for on and odd for off, and no mark means on. Firefox reads it the same way, and Electron writes it.
+- **That mark is the only on/off setting**, so the menu and Windows always match. Turning it off keeps the command, or the app would vanish from Windows' list and couldn't be turned on there. That list calls the app tray-young, after its file, and an open Settings page only shows a change made in the menu once it's opened again.
+- **Only a click on the switch changes the mark.** Starting the app adds the command the first time, noted as `StartupAdded` in `HKCU\Software\TrayYoung`, and later only corrects its path. If the command was removed some other way, it stays gone until the user turns the switch on.
+- **The last copy run is the one that starts with Windows**, which covers moves and updates. A test build in `dist\` counts too, so open the usual copy again after trying one.
 
 ## Settings
 
