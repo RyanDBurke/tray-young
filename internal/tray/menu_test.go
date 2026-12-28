@@ -65,6 +65,23 @@ func TestRealTeams(t *testing.T) {
 	}
 }
 
+func TestSwitchParts(t *testing.T) {
+	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+		row := layOutMenu(dpi).items[startItem]
+		track, off := switchParts(row, false, dpi)
+		same, on := switchParts(row, true, dpi)
+		if track != same || !track.In(row) {
+			t.Errorf("%d DPI: the switch is at %v when off and %v when on, in %v", dpi, track, same, row)
+		}
+		if !off.In(track) || !on.In(track) || off.Empty() || off.Size() != on.Size() {
+			t.Errorf("%d DPI: the knob is at %v when off and %v when on, in %v", dpi, off, on, track)
+		}
+		if off.Overlaps(on) || off.Min.X >= on.Min.X {
+			t.Errorf("%d DPI: the knob is at %v when off and %v when on, which look alike", dpi, off, on)
+		}
+	}
+}
+
 func TestLayOutMenu(t *testing.T) {
 	if got, want := layOutMenu(96).size, image.Pt(372, 348); got != want {
 		t.Errorf("the size is %v, want %v", got, want)

@@ -14,6 +14,7 @@ import (
 
 	"github.com/RyanDBurke/tray-young/internal/espn"
 	"github.com/RyanDBurke/tray-young/internal/refresh"
+	"github.com/RyanDBurke/tray-young/internal/startup"
 	"github.com/RyanDBurke/tray-young/internal/tray"
 )
 
@@ -37,6 +38,10 @@ func main() {
 func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	if exe, err := os.Executable(); err == nil {
+		// If it fails, the app still works, and the menu's switch shows off.
+		_ = startup.Register(exe)
+	}
 	scores := refresh.New(espn.NewClient())
 	return tray.Run(func(publish func(refresh.Scores)) { scores.Run(ctx, publish) })
 }

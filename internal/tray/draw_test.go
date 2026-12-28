@@ -28,6 +28,8 @@ func TestColors(t *testing.T) {
 			{"the outline of a live game", p.outlineOf(liveTile), p.back, 3},
 			{"Quit app", p.quit, p.fill, 4.5},
 			{"See games", p.back, p.text, 4.5},
+			{"the switch when it's on", p.text, p.fill, 3},
+			{"its knob when it's off", p.dim, p.fill, 3},
 			{"Clear teams, when there are none", p.dim, p.fill, 4.5},
 		} {
 			if got := contrast(tt.a, tt.b); got < tt.least {
@@ -104,6 +106,7 @@ func TestTextFits(t *testing.T) {
 				fits(f.day, name, buttons[item].Dx()-2*s(daysPad))
 			}
 			inside := s(popupWidth) - 2*s(pad)
+			fits(f.day, "Start with Windows", inside-2*s(rowPad)-s(switchWidth)-s(pad))
 			fits(f.small, "Schedule from 10:30 PM. 15 games couldn't be read", inside-2*s(messagePad))
 			fits(f.notice, "Getting yesterday's games…", inside)
 			head := inside - 2*s(menuHeadPad) - c.TextSize(f.notice, "My teams").X - s(pad)

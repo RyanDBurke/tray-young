@@ -21,9 +21,9 @@ const (
 	fadedAlpha = 0xA6 // how much a team that can't be picked fades
 )
 
-// menu draws the whole menu. teams are the user's, and lit is the item that the
-// mouse or the keyboard is on.
-func (p painter) menu(l menuLayout, teams []string, lit menuItem) {
+// menu draws the whole menu. teams are the user's, starts is whether the app starts
+// with Windows, and lit is the item that the mouse or the keyboard is on.
+func (p painter) menu(l menuLayout, teams []string, starts bool, lit menuItem) {
 	p.Fill(p.back)
 
 	p.write(p.fonts.notice, l.head, 0, "My teams", p.text)
@@ -35,7 +35,7 @@ func (p painter) menu(l menuLayout, teams []string, lit menuItem) {
 	for i, team := range games.Teams {
 		p.menuTeam(team.Abbr, l.items[i], teams, menuItem(i) == lit)
 	}
-	p.startRow(l.items[startItem], lit == startItem)
+	p.startRow(l.items[startItem], starts, lit == startItem)
 
 	p.box(l.bar, pickerRadius, p.fill)
 	clearColor := p.text
@@ -88,10 +88,9 @@ func (p painter) menuTeam(abbr string, box image.Rectangle, teams []string, lit 
 	}
 }
 
-// startRow draws Start with Windows, with its switch off.
-//
-// Issue #9: it's dimmed because it does nothing yet
-func (p painter) startRow(box image.Rectangle, lit bool) {
+// startRow draws Start with Windows, and its switch. When that's on, it's filled and
+// its knob is on the other side, so it doesn't depend on color.
+func (p painter) startRow(box image.Rectangle, on, lit bool) {
 	line := p.over
 	if lit {
 		line = p.upcoming
@@ -101,16 +100,31 @@ func (p painter) startRow(box image.Rectangle, lit bool) {
 	inside := box
 	inside.Min.X += p.scale(rowPad)
 	inside.Max.X -= p.scale(rowPad)
-	p.write(p.fonts.day, inside, 0, "Start with Windows", p.dim)
+	p.write(p.fonts.day, inside, 0, "Start with Windows", p.text)
 
-	knob := inside
-	knob.Min.X = knob.Max.X - p.scale(switchWidth)
-	knob.Min.Y += (box.Dy() - p.scale(switchHeight)) / 2
-	knob.Max.Y = knob.Min.Y + p.scale(switchHeight)
-	p.outline(knob, switchHeight/2, tileLine, p.upcoming)
-	knob = knob.Inset(p.scale(switchPad))
-	knob.Max.X = knob.Min.X + knob.Dy()
-	p.box(knob, switchHeight/2-switchPad, p.dim)
+	track, knob := switchParts(inside, on, p.dpi)
+	if on {
+		p.box(track, switchHeight/2, p.text)
+		p.box(knob, switchHeight/2-switchPad, p.back)
+	} else {
+		p.outline(track, switchHeight/2, tileLine, p.upcoming)
+		p.box(knob, switchHeight/2-switchPad, p.dim)
+	}
+}
+
+// switchParts returns where a switch and its knob go, at the right end of a row.
+func switchParts(row image.Rectangle, on bool, dpi int) (track, knob image.Rectangle) {
+	track = row
+	track.Min.X = track.Max.X - scale(switchWidth, dpi)
+	track.Min.Y += (row.Dy() - scale(switchHeight, dpi)) / 2
+	track.Max.Y = track.Min.Y + scale(switchHeight, dpi)
+	knob = track.Inset(scale(switchPad, dpi))
+	if on {
+		knob.Min.X = knob.Max.X - knob.Dy()
+	} else {
+		knob.Max.X = knob.Min.X + knob.Dy()
+	}
+	return track, knob
 }
 
 // menuButton writes a button's text, with a line around it if it's lit.
