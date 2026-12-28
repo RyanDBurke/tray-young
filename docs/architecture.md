@@ -10,8 +10,8 @@ One Windows program, `tray-young.exe`, with no main window:
 
 ```
 ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray ──▶ icon + popup
-                    fetch    today's    when to     draw
-                    + parse  games      fetch next
+                    fetch    which day  when to     draw
+                    + parse  is today   fetch next
 ```
 
 ## Decisions
@@ -20,7 +20,8 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 - **Tray Young is its own app.** Its tray icon code started as a copy of what [Blip](https://github.com/RyanDBurke/blip) had (#5), but the popup is new, in code and design (#6). Don't copy more from Blip.
 - **Scores are roughly current, not live.** One request a minute during games is enough, and almost none are needed otherwise (#4).
 - **ESPN's scoreboard feed** (#2). It needs no API key and has the teams, scores, clock, tip-off times and team colors. It's unofficial and can change without notice, so only the `espn` package knows its format.
-- **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern. Last night's games stay available until today's first tip-off, or all day if there are no games.
+- **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern.
+- **The popup shows one day at a time** (#19): yesterday, today or tomorrow. It always opens on today, even in the morning, so seeing last night's scores takes a click.
 - **The icon has two looks** (#5): an orange basketball while a game is on, and its gray outline otherwise. The text says the rest, such as how many games are later.
 - **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback. For now it looks like a Windows menu; #15 gives it its own look.
 - **The 30 teams and their colors are built in** (#8), in `games.Teams`. The menu needs them without a connection, and a test checks that each color can be read. ESPN's own colors change now and then.
@@ -75,10 +76,15 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 
 `internal/refresh` decides (#4). It gets games through its `Source` interface, so it doesn't import `espn`; `main` connects the two.
 
-- **Every minute** from today's first tip-off until every game is over. Postponed and canceled games count as over, since they never become final. The few gaps between games aren't worth a special rule.
-- **Otherwise** at the next tip-off, at the 3 AM change or after an hour, whichever is first. The hourly check is for schedule changes.
-- **Last night's games** are fetched too, for as long as they're shown and not all over. The computer may have slept through the end of them.
-- **After a failure** it waits 1, 2, 4, 8, then 15 minutes, and keeps the last scores with the time they're from. If today's games haven't been fetched yet, `TodayKnown` is false, which mustn't be shown as a day with no games.
+The three days are fetched separately, one request at a time and today's first. Each has its own failures, so one that can't be fetched doesn't hold up the others (#19).
+
+- **Today, every minute** from the first tip-off until every game is over. Postponed and canceled games count as over, since they never become final. The few gaps between games aren't worth a special rule.
+- **Today, otherwise,** at the next tip-off or after an hour, whichever is first. The hourly check is for schedule changes.
+- **Yesterday** until every game is over, since the computer may have slept through the end of them. That's every minute before today's first tip-off, and every hour after it, in case the feed never finishes a game.
+- **Tomorrow** every 6 hours. It's only for display, and rarely changes.
+- **At the 3 AM change** each list moves along a day, and they're all fetched again, except yesterday's if it's over. Tomorrow's list is shown as today's until the new one arrives.
+- **After a failure** it waits 1, 2, 4, 8, then 15 minutes, and keeps the last scores with the time they're from. The day changing ends the wait.
+- **A day that isn't known** has `Known` false, which mustn't be shown as a day with no games. It's still loading if there's no error either (`Day.Loading`).
 - **After sleep** it needs no signal from Windows. Go's timers count the time asleep, so a refresh that came due fires on waking.
 
 ## Time
@@ -113,12 +119,14 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 
 `internal/tray` has it in three parts: `rows.go` decides what it says, `place.go` its size and position, and `popup.go` is the window. Only the last one calls Windows.
 
-- **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). Last night's list has the same order. What's wrong, such as old scores, is said above them.
+- **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). It's the same on every day. What's wrong, such as old scores, is said above them.
 - **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. A team that isn't one of the 30 is plain text.
 - **A game of the user's teams** has a ring around its row and a star, so it doesn't depend on color.
-- **It has to fit on the screen.** With many rows they move closer together. If that's not enough, last night's list ends in "+N more". Today's is never cut. The busiest two days in a row of the 2026-27 season have 20 games, which fit a 1080p screen at 200% scaling.
-- **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup never takes the focus.
-- **Closing:** `NIN_POPUPCLOSE` says when, but Windows 11 doesn't always send it. So a timer that only runs while the popup is open also checks that the mouse is still on the icon or, for the keyboard, that the same window is in front.
+- **The day selector** (#19) is at the popup's edge nearest the taskbar or the icon, so usually at the bottom. A click picks a day.
+- **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games and two lines about what's wrong. A shorter list leaves the far end of that empty. The columns are as wide as any day needs, and the icon's place is only looked up when the popup opens.
+- **It has to fit on the screen.** A full day does on a 1080p screen at 200% scaling. If there's no room, the rows are closer together, on every day. If that's not enough, the list ends in "+N more", so the selector is always on the screen.
+- **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup never takes the focus, not even when it's clicked, so the overflow area stays open too.
+- **Closing:** a timer that only runs while the popup is open closes it once the mouse has been off both the icon and the popup for 300 ms, which is enough to cross the gap between them. With the mouse, `NIN_POPUPCLOSE` is ignored: it comes as soon as the mouse leaves the icon, even if it's on its way to the popup. For the keyboard, the popup closes on that message, or when another window comes to the front.
 - **No flicker:** it's drawn out of sight and copied to the window in one step, and only when a row has changed.
 - **It follows** the menu font, the taskbar's scaling and the light or dark setting for apps, which menus use too. The taskbar's own color is a separate setting.
 - **If it can't be made or shown**, the icon gets `NIF_SHOWTIP` back, and Windows shows the summary.
