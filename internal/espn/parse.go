@@ -110,8 +110,8 @@ func parseGame(raw json.RawMessage) (games.Game, error) {
 	if away == nil || home == nil || away.Team.Abbreviation == "" || home.Team.Abbreviation == "" {
 		return g, errors.New("a team is missing")
 	}
-	g.Away = games.Team{Abbr: away.Team.Abbreviation, Name: away.Team.DisplayName}
-	g.Home = games.Team{Abbr: home.Team.Abbreviation, Name: home.Team.DisplayName}
+	g.Away = games.Team{Abbr: usualAbbr(away.Team.Abbreviation), Name: away.Team.DisplayName}
+	g.Home = games.Team{Abbr: usualAbbr(home.Team.Abbreviation), Name: home.Team.DisplayName}
 
 	// Other games have a score of 0-0, which means nothing.
 	if g.State == games.Live || g.State == games.Final {
@@ -129,6 +129,26 @@ func parseGame(raw json.RawMessage) (games.Game, error) {
 		g.Halftime = c.Status.Type.Name == "STATUS_HALFTIME"
 	}
 	return g, nil
+}
+
+// usualAbbrs has the teams whose abbreviation in the feed isn't the usual
+// 3-letter one.
+var usualAbbrs = map[string]string{
+	"GS":   "GSW",
+	"NO":   "NOP",
+	"NY":   "NYK",
+	"SA":   "SAS",
+	"UTAH": "UTA",
+	"WSH":  "WAS",
+}
+
+// usualAbbr returns a team's usual abbreviation, given the feed's. One it
+// doesn't know, such as an All-Star team's, stays as it is.
+func usualAbbr(feed string) string {
+	if abbr, ok := usualAbbrs[feed]; ok {
+		return abbr
+	}
+	return feed
 }
 
 // parseState works out a game's state. The feed counts a postponed game as

@@ -33,6 +33,9 @@ type Scores struct {
 	// it.
 	LastNight []games.Game
 
+	// How many games are missing from each list because they couldn't be read.
+	TodaySkipped, LastNightSkipped int
+
 	// Updated is when the last refresh that worked began, or zero if none has.
 	// Err is why the latest one failed, or nil if it worked. If it's set, the
 	// scores are as old as Updated says.
@@ -95,16 +98,16 @@ func (r *Refresher) checkWoke(due, now time.Time) {
 func (r *Refresher) refresh(ctx context.Context, now time.Time) {
 	r.changeDay(games.Day(now))
 
-	list, _, err := r.source.Games(ctx, r.day)
+	list, skipped, err := r.source.Games(ctx, r.day)
 	if err == nil {
-		r.scores.Today, r.scores.TodayKnown = list, true
+		r.scores.Today, r.scores.TodaySkipped, r.scores.TodayKnown = list, skipped, true
 
 		// Last night's games may not be over, even in the morning: the
 		// computer could have gone to sleep in the middle of them.
 		if games.ShowLastNight(list, now) && (!r.lastNightKnown || !allOver(r.scores.LastNight)) {
-			list, _, err = r.source.Games(ctx, r.day.AddDate(0, 0, -1))
+			list, skipped, err = r.source.Games(ctx, r.day.AddDate(0, 0, -1))
 			if err == nil {
-				r.scores.LastNight, r.lastNightKnown = list, true
+				r.scores.LastNight, r.scores.LastNightSkipped, r.lastNightKnown = list, skipped, true
 			}
 		}
 	}
@@ -125,11 +128,11 @@ func (r *Refresher) changeDay(day time.Time) {
 		return
 	}
 	if day.AddDate(0, 0, -1).Equal(r.day) {
-		r.scores.LastNight, r.lastNightKnown = r.scores.Today, r.scores.TodayKnown
+		r.scores.LastNight, r.scores.LastNightSkipped, r.lastNightKnown = r.scores.Today, r.scores.TodaySkipped, r.scores.TodayKnown
 	} else {
-		r.scores.LastNight, r.lastNightKnown = nil, false
+		r.scores.LastNight, r.scores.LastNightSkipped, r.lastNightKnown = nil, 0, false
 	}
-	r.scores.Today, r.scores.TodayKnown = nil, false
+	r.scores.Today, r.scores.TodaySkipped, r.scores.TodayKnown = nil, 0, false
 	r.day = day
 }
 

@@ -36,6 +36,7 @@ func TestSummary(t *testing.T) {
 		{"last night's still going, none today", refresh.Scores{TodayKnown: true, LastNight: list(live)}, true, "1 live from last night, no games today"},
 		{"last night's no longer shown", refresh.Scores{TodayKnown: true, Today: list(final), LastNight: list(live)}, false, "1 final"},
 		{"out of date", refresh.Scores{TodayKnown: true, Today: list(live), Err: offline, Updated: now}, true, "1 live (as of 8:00 PM)"},
+		{"only today's ever loaded", refresh.Scores{TodayKnown: true, Today: list(up), Err: offline}, false, "1 later"},
 		{"never worked", refresh.Scores{Err: offline}, false, "Can't get today's games"},
 	}
 	clock := func(t time.Time) string { return games.ClockText(t, time.UTC, false) }

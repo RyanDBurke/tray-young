@@ -1,8 +1,9 @@
 // Package tray shows the app in the Windows tray: a hidden window, its message
-// loop, the icon and its menu.
+// loop, the icon, its menu, and the popup with the games.
 package tray
 
 import (
+	"image"
 	"os"
 	"runtime"
 	"sync/atomic"
@@ -28,6 +29,13 @@ const (
 	setupInterval = 1000 // milliseconds
 	pinTries      = 60
 
+	// The popup timer runs while the popup is open, and closes it once the
+	// mouse has left the icon. Windows doesn't always say that it has.
+	popupTimer    = 2
+	popupInterval = 100 // milliseconds
+
+	iconID = 1
+
 	menuQuit = 1 // a menu item's ID
 )
 
@@ -47,6 +55,9 @@ type tray struct {
 	icon     windows.Handle
 	look     look // what icon shows
 	pinTries int  // left
+
+	popup    popup
+	menuOpen bool
 
 	// taskbarCreated is the message Explorer broadcasts when it starts, such
 	// as after a crash. Its tray is empty then, so the icon is added again.
@@ -69,6 +80,7 @@ func Run(watch func(publish func(refresh.Scores))) error {
 		return err
 	}
 	defer func() { win.DestroyIcon(t.icon) }()
+	defer t.popup.close()
 	// If this fails, the icon just doesn't come back after Explorer restarts.
 	t.taskbarCreated, _ = win.RegisterWindowMessage("TaskbarCreated")
 
@@ -113,6 +125,9 @@ func (t *tray) createWindow() error {
 	}
 	var err error
 	t.hwnd, err = win.CreateHiddenWindow(class, windows.StringToUTF16Ptr(appName), instance)
+	if err == nil {
+		t.popup.create(instance)
+	}
 	return err
 }
 
@@ -121,6 +136,7 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 	// Registered message numbers aren't constants, so this can't be a case.
 	// Windows can also send it when the display scaling changes.
 	if t.taskbarCreated != 0 && msg == t.taskbarCreated {
+		t.closePopup()
 		t.added = false
 		t.update()
 		if !t.added { // keep trying
@@ -131,20 +147,32 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 	switch msg {
 	case wmIcon:
 		// The low half of lParam says what happened.
-		if uint32(lParam&0xFFFF) == win.WM_CONTEXTMENU { // right-click, or Shift+F10
+		switch uint32(lParam & 0xFFFF) {
+		case win.WM_CONTEXTMENU: // right-click, or Shift+F10
 			t.showMenu()
+		case win.NIN_POPUPOPEN:
+			t.openPopup(wParam)
+		case win.NIN_POPUPCLOSE:
+			t.closePopup()
 		}
 		return 0
 	case wmScores:
 		t.update()
 		return 0
 	case win.WM_TIMER:
-		if wParam == setupTimer {
+		switch wParam {
+		case setupTimer:
 			t.setUp()
+		case popupTimer:
+			if icon, err := t.iconRect(); err != nil || t.popup.left(icon) {
+				t.closePopup()
+			}
 		}
 		return 0
 	case win.WM_SETTINGCHANGE, win.WM_DISPLAYCHANGE, win.WM_DPICHANGED:
-		t.update() // the taskbar's color or size may be different
+		t.closePopup()                     // its colors, size and place may be wrong now
+		t.popup.failed = t.popup.hwnd == 0 // if showing it failed, it may work now
+		t.update()                         // the taskbar's color or size may be different
 		return 0
 	case win.WM_CLOSE:
 		win.DestroyWindow(hwnd)
@@ -187,11 +215,76 @@ func (t *tray) update() {
 		t.add()
 	}
 	nid := t.data()
-	nid.UFlags = win.NIF_ICON | win.NIF_TIP | win.NIF_SHOWTIP
+	nid.UFlags = win.NIF_ICON | t.tipFlags()
 	nid.HIcon = t.icon
 	nid.SetTip(text)
 	// This also works when adding failed because the icon was already there.
 	t.added = win.ShellNotifyIcon(win.NIM_MODIFY, &nid) == nil
+
+	if t.popup.open {
+		t.showPopup()
+	}
+}
+
+// tipFlags says who shows the hover text: the popup, or Windows if there's no
+// popup. The text is set either way, for screen readers.
+func (t *tray) tipFlags() uint32 {
+	if t.popup.failed {
+		return win.NIF_TIP | win.NIF_SHOWTIP
+	}
+	return win.NIF_TIP
+}
+
+// openPopup opens the popup, as Windows has asked for. anchor is the position
+// that came with the message.
+func (t *tray) openPopup(anchor uintptr) {
+	if t.popup.open || t.popup.failed || t.menuOpen {
+		return
+	}
+	icon, err := t.iconRect()
+	if err != nil {
+		return
+	}
+	// For the keyboard, Windows gives the icon's corner. Otherwise the mouse
+	// should be there, unless it has already left.
+	x, y := int(int16(anchor)), int(int16(anchor>>16))
+	t.popup.byKeyboard = false
+	if !mouseIn(icon) {
+		if image.Pt(x, y) != icon.Min {
+			return
+		}
+		t.popup.byKeyboard = true
+	}
+	t.showPopup()
+}
+
+// showPopup opens the popup or brings it up to date. If that fails, Windows'
+// own hover text is used from then on.
+func (t *tray) showPopup() {
+	icon, err := t.iconRect()
+	if err != nil {
+		t.closePopup()
+		return
+	}
+	err = t.popup.show(icon, t.latest.Load())
+	if err == nil {
+		// Without the timer, nothing might close it.
+		err = win.SetTimer(t.hwnd, popupTimer, popupInterval)
+	}
+	if err != nil {
+		t.closePopup()
+		t.popup.failed = true
+		t.update()
+	}
+}
+
+func (t *tray) closePopup() {
+	win.KillTimer(t.hwnd, popupTimer)
+	t.popup.close()
+}
+
+func (t *tray) iconRect() (image.Rectangle, error) {
+	return win.NotifyIconRect(t.hwnd, iconID)
 }
 
 // draw makes the icon's picture, unless it already looks like that.
@@ -216,7 +309,7 @@ func (t *tray) draw(l look) {
 // "Tray Young 2 live, 1 final".
 func (t *tray) add() {
 	nid := t.data()
-	nid.UFlags = win.NIF_MESSAGE | win.NIF_ICON | win.NIF_TIP | win.NIF_SHOWTIP
+	nid.UFlags = win.NIF_MESSAGE | win.NIF_ICON | t.tipFlags()
 	nid.UCallbackMessage = wmIcon
 	nid.HIcon = t.icon
 	nid.SetTip(appName)
@@ -229,6 +322,7 @@ func (t *tray) add() {
 }
 
 func (t *tray) remove() {
+	t.closePopup()
 	if t.added {
 		nid := t.data()
 		win.ShellNotifyIcon(win.NIM_DELETE, &nid)
@@ -238,11 +332,15 @@ func (t *tray) remove() {
 
 // data is what tells Windows which icon is meant.
 func (t *tray) data() win.NOTIFYICONDATAW {
-	return win.NOTIFYICONDATAW{Hwnd: t.hwnd, UID: 1}
+	return win.NOTIFYICONDATAW{Hwnd: t.hwnd, UID: iconID}
 }
 
 // showMenu shows the menu at the mouse pointer and does what's picked.
 func (t *tray) showMenu() {
+	t.closePopup()
+	t.menuOpen = true
+	defer func() { t.menuOpen = false }()
+
 	menu, err := win.CreatePopupMenu()
 	if err != nil {
 		return
