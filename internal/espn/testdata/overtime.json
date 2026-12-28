@@ -1,0 +1,270 @@
+{
+ "events": [
+  {
+   "id": "401809238",
+   "date": "2025-12-25T17:00Z",
+   "name": "Cleveland Cavaliers at New York Knicks",
+   "shortName": "CLE @ NY",
+   "competitions": [
+    {
+     "id": "401809238",
+     "date": "2025-12-25T17:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "18",
+       "homeAway": "home",
+       "team": {
+        "id": "18",
+        "abbreviation": "NY",
+        "displayName": "New York Knicks",
+        "color": "1d428a",
+        "alternateColor": "f58426"
+       },
+       "score": "126"
+      },
+      {
+       "id": "5",
+       "homeAway": "away",
+       "team": {
+        "id": "5",
+        "abbreviation": "CLE",
+        "displayName": "Cleveland Cavaliers",
+        "color": "860038",
+        "alternateColor": "bc945c"
+       },
+       "score": "124"
+      }
+     ],
+     "status": {
+      "clock": 720,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401809239",
+   "date": "2025-12-25T19:30Z",
+   "name": "San Antonio Spurs at Oklahoma City Thunder",
+   "shortName": "SA @ OKC",
+   "competitions": [
+    {
+     "id": "401809239",
+     "date": "2025-12-25T19:30Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "25",
+       "homeAway": "home",
+       "team": {
+        "id": "25",
+        "abbreviation": "OKC",
+        "displayName": "Oklahoma City Thunder",
+        "color": "007ac1",
+        "alternateColor": "ef3b24"
+       },
+       "score": "102"
+      },
+      {
+       "id": "24",
+       "homeAway": "away",
+       "team": {
+        "id": "24",
+        "abbreviation": "SA",
+        "displayName": "San Antonio Spurs",
+        "color": "000000",
+        "alternateColor": "c4ced4"
+       },
+       "score": "117"
+      }
+     ],
+     "status": {
+      "clock": 720,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401809240",
+   "date": "2025-12-25T22:17Z",
+   "name": "Dallas Mavericks at Golden State Warriors",
+   "shortName": "DAL @ GS",
+   "competitions": [
+    {
+     "id": "401809240",
+     "date": "2025-12-25T22:17Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "9",
+       "homeAway": "home",
+       "team": {
+        "id": "9",
+        "abbreviation": "GS",
+        "displayName": "Golden State Warriors",
+        "color": "fdb927",
+        "alternateColor": "1d428a"
+       },
+       "score": "126"
+      },
+      {
+       "id": "6",
+       "homeAway": "away",
+       "team": {
+        "id": "6",
+        "abbreviation": "DAL",
+        "displayName": "Dallas Mavericks",
+        "color": "0064b1",
+        "alternateColor": "bbc4ca"
+       },
+       "score": "116"
+      }
+     ],
+     "status": {
+      "clock": 720,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401809241",
+   "date": "2025-12-26T01:00Z",
+   "name": "Houston Rockets at Los Angeles Lakers",
+   "shortName": "HOU @ LAL",
+   "competitions": [
+    {
+     "id": "401809241",
+     "date": "2025-12-26T01:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "13",
+       "homeAway": "home",
+       "team": {
+        "id": "13",
+        "abbreviation": "LAL",
+        "displayName": "Los Angeles Lakers",
+        "color": "552583",
+        "alternateColor": "fdb927"
+       },
+       "score": "96"
+      },
+      {
+       "id": "10",
+       "homeAway": "away",
+       "team": {
+        "id": "10",
+        "abbreviation": "HOU",
+        "displayName": "Houston Rockets",
+        "color": "ce1141",
+        "alternateColor": "000000"
+       },
+       "score": "119"
+      }
+     ],
+     "status": {
+      "clock": 720,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401809242",
+   "date": "2025-12-26T03:30Z",
+   "name": "Minnesota Timberwolves at Denver Nuggets",
+   "shortName": "MIN @ DEN",
+   "competitions": [
+    {
+     "id": "401809242",
+     "date": "2025-12-26T03:30Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "7",
+       "homeAway": "home",
+       "team": {
+        "id": "7",
+        "abbreviation": "DEN",
+        "displayName": "Denver Nuggets",
+        "color": "0e2240",
+        "alternateColor": "fec524"
+       },
+       "score": "142"
+      },
+      {
+       "id": "16",
+       "homeAway": "away",
+       "team": {
+        "id": "16",
+        "abbreviation": "MIN",
+        "displayName": "Minnesota Timberwolves",
+        "color": "266092",
+        "alternateColor": "79bc43"
+       },
+       "score": "138"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 5,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final/OT",
+       "shortDetail": "Final/OT",
+       "altDetail": "OT"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

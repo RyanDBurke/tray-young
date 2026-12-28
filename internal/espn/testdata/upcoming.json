@@ -1,0 +1,216 @@
+{
+ "events": [
+  {
+   "id": "401910207",
+   "date": "2026-12-29T00:30Z",
+   "name": "New Orleans Pelicans at Toronto Raptors",
+   "shortName": "NO @ TOR",
+   "competitions": [
+    {
+     "id": "401910207",
+     "date": "2026-12-29T00:30Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "28",
+       "homeAway": "home",
+       "team": {
+        "id": "28",
+        "abbreviation": "TOR",
+        "displayName": "Toronto Raptors",
+        "color": "d91244",
+        "alternateColor": "000000"
+       },
+       "score": "0"
+      },
+      {
+       "id": "3",
+       "homeAway": "away",
+       "team": {
+        "id": "3",
+        "abbreviation": "NO",
+        "displayName": "New Orleans Pelicans",
+        "color": "0a2240",
+        "alternateColor": "b4975a"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Mon, December 28th at 7:30 PM EST",
+       "shortDetail": "12/28 - 7:30 PM EST"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910208",
+   "date": "2026-12-29T01:00Z",
+   "name": "Cleveland Cavaliers at Boston Celtics",
+   "shortName": "CLE @ BOS",
+   "competitions": [
+    {
+     "id": "401910208",
+     "date": "2026-12-29T01:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "2",
+       "homeAway": "home",
+       "team": {
+        "id": "2",
+        "abbreviation": "BOS",
+        "displayName": "Boston Celtics",
+        "color": "008348",
+        "alternateColor": "ffffff"
+       },
+       "score": "0"
+      },
+      {
+       "id": "5",
+       "homeAway": "away",
+       "team": {
+        "id": "5",
+        "abbreviation": "CLE",
+        "displayName": "Cleveland Cavaliers",
+        "color": "860038",
+        "alternateColor": "bc945c"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Mon, December 28th at 8:00 PM EST",
+       "shortDetail": "12/28 - 8:00 PM EST"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910209",
+   "date": "2026-12-29T02:00Z",
+   "name": "Golden State Warriors at Phoenix Suns",
+   "shortName": "GS @ PHX",
+   "competitions": [
+    {
+     "id": "401910209",
+     "date": "2026-12-29T02:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "21",
+       "homeAway": "home",
+       "team": {
+        "id": "21",
+        "abbreviation": "PHX",
+        "displayName": "Phoenix Suns",
+        "color": "29127a",
+        "alternateColor": "e56020"
+       },
+       "score": "0"
+      },
+      {
+       "id": "9",
+       "homeAway": "away",
+       "team": {
+        "id": "9",
+        "abbreviation": "GS",
+        "displayName": "Golden State Warriors",
+        "color": "fdb927",
+        "alternateColor": "1d428a"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Mon, December 28th at 9:00 PM EST",
+       "shortDetail": "12/28 - 9:00 PM EST"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910210",
+   "date": "2026-12-29T03:30Z",
+   "name": "Minnesota Timberwolves at Denver Nuggets",
+   "shortName": "MIN @ DEN",
+   "competitions": [
+    {
+     "id": "401910210",
+     "date": "2026-12-29T03:30Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "7",
+       "homeAway": "home",
+       "team": {
+        "id": "7",
+        "abbreviation": "DEN",
+        "displayName": "Denver Nuggets",
+        "color": "0e2240",
+        "alternateColor": "fec524"
+       },
+       "score": "0"
+      },
+      {
+       "id": "16",
+       "homeAway": "away",
+       "team": {
+        "id": "16",
+        "abbreviation": "MIN",
+        "displayName": "Minnesota Timberwolves",
+        "color": "266092",
+        "alternateColor": "79bc43"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Mon, December 28th at 10:30 PM EST",
+       "shortDetail": "12/28 - 10:30 PM EST"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

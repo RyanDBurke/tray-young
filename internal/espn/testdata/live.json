@@ -1,0 +1,640 @@
+{
+ "events": [
+  {
+   "id": "401910195",
+   "date": "2026-12-27T20:30Z",
+   "name": "Oklahoma City Thunder at Houston Rockets",
+   "shortName": "OKC @ HOU",
+   "competitions": [
+    {
+     "id": "401910195",
+     "date": "2026-12-27T20:30Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "10",
+       "homeAway": "home",
+       "team": {
+        "id": "10",
+        "abbreviation": "HOU",
+        "displayName": "Houston Rockets",
+        "color": "ce0e2d",
+        "alternateColor": "000000"
+       },
+       "score": "102"
+      },
+      {
+       "id": "25",
+       "homeAway": "away",
+       "team": {
+        "id": "25",
+        "abbreviation": "OKC",
+        "displayName": "Oklahoma City Thunder",
+        "color": "007ac1",
+        "alternateColor": "ef3b24"
+       },
+       "score": "119"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910196",
+   "date": "2026-12-27T23:00Z",
+   "name": "Washington Wizards at Cleveland Cavaliers",
+   "shortName": "WSH @ CLE",
+   "competitions": [
+    {
+     "id": "401910196",
+     "date": "2026-12-27T23:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "5",
+       "homeAway": "home",
+       "team": {
+        "id": "5",
+        "abbreviation": "CLE",
+        "displayName": "Cleveland Cavaliers",
+        "color": "860038",
+        "alternateColor": "bc945c"
+       },
+       "score": "123"
+      },
+      {
+       "id": "27",
+       "homeAway": "away",
+       "team": {
+        "id": "27",
+        "abbreviation": "WSH",
+        "displayName": "Washington Wizards",
+        "color": "e31837",
+        "alternateColor": "002b5c"
+       },
+       "score": "104"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910197",
+   "date": "2026-12-27T23:00Z",
+   "name": "Charlotte Hornets at Miami Heat",
+   "shortName": "CHA @ MIA",
+   "competitions": [
+    {
+     "id": "401910197",
+     "date": "2026-12-27T23:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "14",
+       "homeAway": "home",
+       "team": {
+        "id": "14",
+        "abbreviation": "MIA",
+        "displayName": "Miami Heat",
+        "color": "98002e",
+        "alternateColor": "000000"
+       },
+       "score": "123"
+      },
+      {
+       "id": "30",
+       "homeAway": "away",
+       "team": {
+        "id": "30",
+        "abbreviation": "CHA",
+        "displayName": "Charlotte Hornets",
+        "color": "008ca8",
+        "alternateColor": "1d1060"
+       },
+       "score": "129"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910198",
+   "date": "2026-12-27T23:00Z",
+   "name": "Brooklyn Nets at New York Knicks",
+   "shortName": "BKN @ NY",
+   "competitions": [
+    {
+     "id": "401910198",
+     "date": "2026-12-27T23:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "18",
+       "homeAway": "home",
+       "team": {
+        "id": "18",
+        "abbreviation": "NY",
+        "displayName": "New York Knicks",
+        "color": "1d428a",
+        "alternateColor": "f58426"
+       },
+       "score": "115"
+      },
+      {
+       "id": "17",
+       "homeAway": "away",
+       "team": {
+        "id": "17",
+        "abbreviation": "BKN",
+        "displayName": "Brooklyn Nets",
+        "color": "000000",
+        "alternateColor": "ffffff"
+       },
+       "score": "106"
+      }
+     ],
+     "status": {
+      "clock": 720,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910199",
+   "date": "2026-12-27T23:00Z",
+   "name": "Milwaukee Bucks at Orlando Magic",
+   "shortName": "MIL @ ORL",
+   "competitions": [
+    {
+     "id": "401910199",
+     "date": "2026-12-27T23:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "19",
+       "homeAway": "home",
+       "team": {
+        "id": "19",
+        "abbreviation": "ORL",
+        "displayName": "Orlando Magic",
+        "color": "0150b5",
+        "alternateColor": "9ca0a3"
+       },
+       "score": "113"
+      },
+      {
+       "id": "15",
+       "homeAway": "away",
+       "team": {
+        "id": "15",
+        "abbreviation": "MIL",
+        "displayName": "Milwaukee Bucks",
+        "color": "00471b",
+        "alternateColor": "eee1c6"
+       },
+       "score": "92"
+      }
+     ],
+     "status": {
+      "clock": 720,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910200",
+   "date": "2026-12-27T23:00Z",
+   "name": "Utah Jazz at Sacramento Kings",
+   "shortName": "UTAH @ SAC",
+   "competitions": [
+    {
+     "id": "401910200",
+     "date": "2026-12-27T23:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "23",
+       "homeAway": "home",
+       "team": {
+        "id": "23",
+        "abbreviation": "SAC",
+        "displayName": "Sacramento Kings",
+        "color": "5a2d81",
+        "alternateColor": "6a7a82"
+       },
+       "score": "117"
+      },
+      {
+       "id": "26",
+       "homeAway": "away",
+       "team": {
+        "id": "26",
+        "abbreviation": "UTAH",
+        "displayName": "Utah Jazz",
+        "color": "4e008e",
+        "alternateColor": "79a3dc"
+       },
+       "score": "122"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910201",
+   "date": "2026-12-28T00:00Z",
+   "name": "Portland Trail Blazers at Detroit Pistons",
+   "shortName": "POR @ DET",
+   "competitions": [
+    {
+     "id": "401910201",
+     "date": "2026-12-28T00:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "8",
+       "homeAway": "home",
+       "team": {
+        "id": "8",
+        "abbreviation": "DET",
+        "displayName": "Detroit Pistons",
+        "color": "1d428a",
+        "alternateColor": "c8102e"
+       },
+       "score": "102"
+      },
+      {
+       "id": "22",
+       "homeAway": "away",
+       "team": {
+        "id": "22",
+        "abbreviation": "POR",
+        "displayName": "Portland Trail Blazers",
+        "color": "e03a3e",
+        "alternateColor": "000000"
+       },
+       "score": "91"
+      }
+     ],
+     "status": {
+      "clock": 122,
+      "displayClock": "2:02",
+      "period": 4,
+      "type": {
+       "id": "2",
+       "name": "STATUS_IN_PROGRESS",
+       "state": "in",
+       "completed": false,
+       "description": "In Progress",
+       "detail": "2:02 - 4th Quarter",
+       "shortDetail": "2:02 - 4th"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910202",
+   "date": "2026-12-28T00:00Z",
+   "name": "Atlanta Hawks at San Antonio Spurs",
+   "shortName": "ATL @ SA",
+   "competitions": [
+    {
+     "id": "401910202",
+     "date": "2026-12-28T00:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "24",
+       "homeAway": "home",
+       "team": {
+        "id": "24",
+        "abbreviation": "SA",
+        "displayName": "San Antonio Spurs",
+        "color": "000000",
+        "alternateColor": "c4ced4"
+       },
+       "score": "132"
+      },
+      {
+       "id": "1",
+       "homeAway": "away",
+       "team": {
+        "id": "1",
+        "abbreviation": "ATL",
+        "displayName": "Atlanta Hawks",
+        "color": "c8102e",
+        "alternateColor": "fdb927"
+       },
+       "score": "96"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910203",
+   "date": "2026-12-28T01:00Z",
+   "name": "Indiana Pacers at Denver Nuggets",
+   "shortName": "IND @ DEN",
+   "competitions": [
+    {
+     "id": "401910203",
+     "date": "2026-12-28T01:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "7",
+       "homeAway": "home",
+       "team": {
+        "id": "7",
+        "abbreviation": "DEN",
+        "displayName": "Denver Nuggets",
+        "color": "0e2240",
+        "alternateColor": "fec524"
+       },
+       "score": "58"
+      },
+      {
+       "id": "11",
+       "homeAway": "away",
+       "team": {
+        "id": "11",
+        "abbreviation": "IND",
+        "displayName": "Indiana Pacers",
+        "color": "0c2340",
+        "alternateColor": "ffd520"
+       },
+       "score": "42"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 2,
+      "type": {
+       "id": "23",
+       "name": "STATUS_HALFTIME",
+       "state": "in",
+       "completed": false,
+       "description": "Halftime",
+       "detail": "Halftime",
+       "shortDetail": "Halftime"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910204",
+   "date": "2026-12-28T01:30Z",
+   "name": "Minnesota Timberwolves at Golden State Warriors",
+   "shortName": "MIN @ GS",
+   "competitions": [
+    {
+     "id": "401910204",
+     "date": "2026-12-28T01:30Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "9",
+       "homeAway": "home",
+       "team": {
+        "id": "9",
+        "abbreviation": "GS",
+        "displayName": "Golden State Warriors",
+        "color": "fdb927",
+        "alternateColor": "1d428a"
+       },
+       "score": "50"
+      },
+      {
+       "id": "16",
+       "homeAway": "away",
+       "team": {
+        "id": "16",
+        "abbreviation": "MIN",
+        "displayName": "Minnesota Timberwolves",
+        "color": "266092",
+        "alternateColor": "79bc43"
+       },
+       "score": "33"
+      }
+     ],
+     "status": {
+      "clock": 284,
+      "displayClock": "4:44",
+      "period": 2,
+      "type": {
+       "id": "2",
+       "name": "STATUS_IN_PROGRESS",
+       "state": "in",
+       "completed": false,
+       "description": "In Progress",
+       "detail": "4:44 - 2nd Quarter",
+       "shortDetail": "4:44 - 2nd"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910205",
+   "date": "2026-12-28T02:00Z",
+   "name": "Philadelphia 76ers at LA Clippers",
+   "shortName": "PHI @ LAC",
+   "competitions": [
+    {
+     "id": "401910205",
+     "date": "2026-12-28T02:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "12",
+       "homeAway": "home",
+       "team": {
+        "id": "12",
+        "abbreviation": "LAC",
+        "displayName": "LA Clippers",
+        "color": "12173f",
+        "alternateColor": "c8102e"
+       },
+       "score": "27"
+      },
+      {
+       "id": "20",
+       "homeAway": "away",
+       "team": {
+        "id": "20",
+        "abbreviation": "PHI",
+        "displayName": "Philadelphia 76ers",
+        "color": "1d428a",
+        "alternateColor": "e01234"
+       },
+       "score": "19"
+      }
+     ],
+     "status": {
+      "clock": 220,
+      "displayClock": "3:40",
+      "period": 1,
+      "type": {
+       "id": "2",
+       "name": "STATUS_IN_PROGRESS",
+       "state": "in",
+       "completed": false,
+       "description": "In Progress",
+       "detail": "3:40 - 1st Quarter",
+       "shortDetail": "3:40 - 1st"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910206",
+   "date": "2026-12-28T02:00Z",
+   "name": "Memphis Grizzlies at Los Angeles Lakers",
+   "shortName": "MEM @ LAL",
+   "competitions": [
+    {
+     "id": "401910206",
+     "date": "2026-12-28T02:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "13",
+       "homeAway": "home",
+       "team": {
+        "id": "13",
+        "abbreviation": "LAL",
+        "displayName": "Los Angeles Lakers",
+        "color": "552583",
+        "alternateColor": "fdb927"
+       },
+       "score": "12"
+      },
+      {
+       "id": "29",
+       "homeAway": "away",
+       "team": {
+        "id": "29",
+        "abbreviation": "MEM",
+        "displayName": "Memphis Grizzlies",
+        "color": "5d76a9",
+        "alternateColor": "12173f"
+       },
+       "score": "15"
+      }
+     ],
+     "status": {
+      "clock": 280,
+      "displayClock": "4:40",
+      "period": 1,
+      "type": {
+       "id": "2",
+       "name": "STATUS_IN_PROGRESS",
+       "state": "in",
+       "completed": false,
+       "description": "In Progress",
+       "detail": "4:40 - 1st Quarter",
+       "shortDetail": "4:40 - 1st"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

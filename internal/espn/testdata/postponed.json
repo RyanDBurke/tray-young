@@ -1,0 +1,375 @@
+{
+ "events": [
+  {
+   "id": "401705098",
+   "date": "2025-01-11T20:00Z",
+   "name": "Houston Rockets at Atlanta Hawks",
+   "shortName": "HOU @ ATL",
+   "competitions": [
+    {
+     "id": "401705098",
+     "date": "2025-01-11T20:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "1",
+       "homeAway": "home",
+       "team": {
+        "id": "1",
+        "abbreviation": "ATL",
+        "displayName": "Atlanta Hawks",
+        "color": "c8102e",
+        "alternateColor": "fdb927"
+       },
+       "score": "0"
+      },
+      {
+       "id": "10",
+       "homeAway": "away",
+       "team": {
+        "id": "10",
+        "abbreviation": "HOU",
+        "displayName": "Houston Rockets",
+        "color": "ce1141",
+        "alternateColor": "000000"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "6",
+       "name": "STATUS_POSTPONED",
+       "state": "post",
+       "completed": false,
+       "description": "Postponed",
+       "detail": "Postponed",
+       "shortDetail": "Postponed"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401705099",
+   "date": "2025-01-11T22:00Z",
+   "name": "Utah Jazz at Phoenix Suns",
+   "shortName": "UTAH @ PHX",
+   "competitions": [
+    {
+     "id": "401705099",
+     "date": "2025-01-11T22:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "21",
+       "homeAway": "home",
+       "team": {
+        "id": "21",
+        "abbreviation": "PHX",
+        "displayName": "Phoenix Suns",
+        "color": "29127a",
+        "alternateColor": "e56020"
+       },
+       "score": "114"
+      },
+      {
+       "id": "26",
+       "homeAway": "away",
+       "team": {
+        "id": "26",
+        "abbreviation": "UTAH",
+        "displayName": "Utah Jazz",
+        "color": "000000",
+        "alternateColor": "79a3dc"
+       },
+       "score": "106"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401705100",
+   "date": "2025-01-12T00:00Z",
+   "name": "Toronto Raptors at Detroit Pistons",
+   "shortName": "TOR @ DET",
+   "competitions": [
+    {
+     "id": "401705100",
+     "date": "2025-01-12T00:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "8",
+       "homeAway": "home",
+       "team": {
+        "id": "8",
+        "abbreviation": "DET",
+        "displayName": "Detroit Pistons",
+        "color": "1d428a",
+        "alternateColor": "c8102e"
+       },
+       "score": "123"
+      },
+      {
+       "id": "28",
+       "homeAway": "away",
+       "team": {
+        "id": "28",
+        "abbreviation": "TOR",
+        "displayName": "Toronto Raptors",
+        "color": "d91244",
+        "alternateColor": "000000"
+       },
+       "score": "114"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401705101",
+   "date": "2025-01-12T01:00Z",
+   "name": "Memphis Grizzlies at Minnesota Timberwolves",
+   "shortName": "MEM @ MIN",
+   "competitions": [
+    {
+     "id": "401705101",
+     "date": "2025-01-12T01:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "16",
+       "homeAway": "home",
+       "team": {
+        "id": "16",
+        "abbreviation": "MIN",
+        "displayName": "Minnesota Timberwolves",
+        "color": "266092",
+        "alternateColor": "79bc43"
+       },
+       "score": "125"
+      },
+      {
+       "id": "29",
+       "homeAway": "away",
+       "team": {
+        "id": "29",
+        "abbreviation": "MEM",
+        "displayName": "Memphis Grizzlies",
+        "color": "5d76a9",
+        "alternateColor": "12173f"
+       },
+       "score": "127"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401705102",
+   "date": "2025-01-12T03:00Z",
+   "name": "Miami Heat at Portland Trail Blazers",
+   "shortName": "MIA @ POR",
+   "competitions": [
+    {
+     "id": "401705102",
+     "date": "2025-01-12T03:00Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "22",
+       "homeAway": "home",
+       "team": {
+        "id": "22",
+        "abbreviation": "POR",
+        "displayName": "Portland Trail Blazers",
+        "color": "e03a3e",
+        "alternateColor": "000000"
+       },
+       "score": "98"
+      },
+      {
+       "id": "14",
+       "homeAway": "away",
+       "team": {
+        "id": "14",
+        "abbreviation": "MIA",
+        "displayName": "Miami Heat",
+        "color": "98002e",
+        "alternateColor": "000000"
+       },
+       "score": "119"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401705103",
+   "date": "2025-01-12T03:30Z",
+   "name": "San Antonio Spurs at Los Angeles Lakers",
+   "shortName": "SA @ LAL",
+   "competitions": [
+    {
+     "id": "401705103",
+     "date": "2025-01-12T03:30Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "13",
+       "homeAway": "home",
+       "team": {
+        "id": "13",
+        "abbreviation": "LAL",
+        "displayName": "Los Angeles Lakers",
+        "color": "552583",
+        "alternateColor": "fdb927"
+       },
+       "score": "0"
+      },
+      {
+       "id": "24",
+       "homeAway": "away",
+       "team": {
+        "id": "24",
+        "abbreviation": "SA",
+        "displayName": "San Antonio Spurs",
+        "color": "000000",
+        "alternateColor": "c4ced4"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "6",
+       "name": "STATUS_POSTPONED",
+       "state": "post",
+       "completed": false,
+       "description": "Postponed",
+       "detail": "Postponed",
+       "shortDetail": "Postponed"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401705104",
+   "date": "2025-01-12T03:30Z",
+   "name": "Charlotte Hornets at LA Clippers",
+   "shortName": "CHA @ LAC",
+   "competitions": [
+    {
+     "id": "401705104",
+     "date": "2025-01-12T03:30Z",
+     "timeValid": true,
+     "competitors": [
+      {
+       "id": "12",
+       "homeAway": "home",
+       "team": {
+        "id": "12",
+        "abbreviation": "LAC",
+        "displayName": "LA Clippers",
+        "color": "12173f",
+        "alternateColor": "c8102e"
+       },
+       "score": "0"
+      },
+      {
+       "id": "30",
+       "homeAway": "away",
+       "team": {
+        "id": "30",
+        "abbreviation": "CHA",
+        "displayName": "Charlotte Hornets",
+        "color": "008ca8",
+        "alternateColor": "1d1060"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "6",
+       "name": "STATUS_POSTPONED",
+       "state": "post",
+       "completed": false,
+       "description": "Postponed",
+       "detail": "Postponed",
+       "shortDetail": "Postponed"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

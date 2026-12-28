@@ -52,6 +52,19 @@ tray-young/
 - Every request has a timeout, and none runs on the tray's thread (#4).
 - Treat every response as untrusted: a missing or odd field must never crash the app (#2).
 
+### ESPN's feed
+
+What `internal/espn` relies on, learned from real responses since there's no documentation:
+
+- `?dates=YYYYMMDD` gives one day's games. The date is Eastern, so a 10:30 PM game in Los Angeles is on the date it is in New York. A busy night is about 20 KB compressed.
+- An empty `events` list means no games. A missing one is an error, so a changed feed never looks like a day off.
+- `status.type.state` is `pre`, `in` or `post`. **A postponed game is `post` with a score of 0-0**, like a final, but `completed` is false.
+- The clock of a finished game can say 12:00, so `Clock` is only set while a game is live.
+- Halftime is `in` with the name `STATUS_HALFTIME`. Overtime is period 5 and up.
+- Some abbreviations differ from the usual ones: GS, NO, NY, SA, UTAH and WSH.
+- A game that can't be read is left out and counted, and the rest are still shown. If none can be read, that's an error.
+- Redirects aren't followed, so the app can't be sent to another site.
+
 ## Time
 
 - Store times in UTC. Convert to Eastern only to work out the game day, and to local time only to show it (#3).
