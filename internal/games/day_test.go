@@ -53,7 +53,7 @@ func TestDay(t *testing.T) {
 	}
 }
 
-func TestShowLastNight(t *testing.T) {
+func TestAnyStarted(t *testing.T) {
 	now := utc("2026-12-28T19:00:00-05:00")
 	game := func(s State, untilTipoff time.Duration) Game {
 		return Game{State: s, Tipoff: now.Add(untilTipoff)}
@@ -62,22 +62,22 @@ func TestShowLastNight(t *testing.T) {
 	tbd.TipoffTBD = true
 
 	tests := []struct {
-		name  string
-		today []Game
-		want  bool
+		name string
+		list []Game
+		want bool
 	}{
-		{"no games today", nil, true},
-		{"before the first tip-off", []Game{game(Upcoming, 3*time.Hour), game(Upcoming, time.Second)}, true},
-		{"at the first tip-off", []Game{game(Upcoming, 3*time.Hour), game(Upcoming, 0)}, false},
-		{"live before its tip-off time", []Game{game(Upcoming, time.Hour), game(Live, time.Minute)}, false},
-		{"a game is already final", []Game{game(Final, -3*time.Hour), game(Upcoming, time.Hour)}, false},
-		{"the first game was postponed", []Game{game(Postponed, -time.Hour), game(Upcoming, time.Hour)}, true},
-		{"the only game was canceled", []Game{game(Canceled, -time.Hour)}, true},
-		{"the only game has no time yet", []Game{tbd}, true},
+		{"no games today", nil, false},
+		{"before the first tip-off", []Game{game(Upcoming, 3*time.Hour), game(Upcoming, time.Second)}, false},
+		{"at the first tip-off", []Game{game(Upcoming, 3*time.Hour), game(Upcoming, 0)}, true},
+		{"live before its tip-off time", []Game{game(Upcoming, time.Hour), game(Live, time.Minute)}, true},
+		{"a game is already final", []Game{game(Final, -3*time.Hour), game(Upcoming, time.Hour)}, true},
+		{"the first game was postponed", []Game{game(Postponed, -time.Hour), game(Upcoming, time.Hour)}, false},
+		{"the only game was canceled", []Game{game(Canceled, -time.Hour)}, false},
+		{"the only game has no time yet", []Game{tbd}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := ShowLastNight(tt.today, now); got != tt.want {
+			if got := AnyStarted(tt.list, now); got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})

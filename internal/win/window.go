@@ -34,6 +34,7 @@ const (
 	WM_CONTEXTMENU   = 0x007B
 	WM_DISPLAYCHANGE = 0x007E
 	WM_TIMER         = 0x0113
+	WM_LBUTTONDOWN   = 0x0201
 	WM_DPICHANGED    = 0x02E0
 	WM_APP           = 0x8000 // the first number free for a program's own messages
 )

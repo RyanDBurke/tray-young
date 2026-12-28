@@ -1,5 +1,5 @@
-// Package refresh keeps the scores up to date. It decides when to fetch next,
-// and keeps the last good scores when a fetch fails.
+// Package refresh keeps the scores up to date. It decides when to fetch each
+// day next, and keeps the last good scores when a fetch fails.
 package refresh
 
 import (
@@ -10,9 +10,10 @@ import (
 )
 
 const (
-	liveInterval = time.Minute // while games are on
-	idleInterval = time.Hour   // otherwise, to notice schedule changes
-	maxRetry     = 15 * time.Minute
+	liveInterval     = time.Minute // while games are on
+	idleInterval     = time.Hour   // otherwise, to notice schedule changes
+	tomorrowInterval = 6 * time.Hour
+	maxRetry         = 15 * time.Minute
 )
 
 // Source is where the games come from.
@@ -22,35 +23,53 @@ type Source interface {
 	Games(ctx context.Context, day time.Time) (list []games.Game, skipped int, err error)
 }
 
-// Scores is everything known after a refresh.
-type Scores struct {
-	// Today is empty both on a day with no games and when they couldn't be
-	// fetched yet. TodayKnown tells the two apart.
-	Today      []games.Game
-	TodayKnown bool
+// Day is what's known about one day's games. Its zero value is a day that's
+// still loading.
+type Day struct {
+	// Games is empty both on a day with no games and when they couldn't be
+	// fetched yet. Known tells the two apart.
+	Games []games.Game
+	Known bool
 
-	// LastNight is only kept up to date while games.ShowLastNight says to show
-	// it.
-	LastNight []games.Game
+	Skipped int // how many games are missing because they couldn't be read
 
-	// How many games are missing from each list because they couldn't be read.
-	TodaySkipped, LastNightSkipped int
-
-	// Updated is when the last refresh that worked began, or zero if none has.
+	// Updated is when the last request that worked began, or zero if none has.
 	// Err is why the latest one failed, or nil if it worked. If it's set, the
-	// scores are as old as Updated says.
+	// games are as old as Updated says.
 	Updated time.Time
 	Err     error
 }
 
+// Loading reports whether the day's games aren't known only because the first
+// request for them hasn't ended yet.
+func (d Day) Loading() bool {
+	return !d.Known && d.Err == nil
+}
+
+// Scores is everything known at some moment.
+type Scores struct {
+	Yesterday, Today, Tomorrow Day
+}
+
+// tracked is a day along with when to fetch it.
+type tracked struct {
+	Day
+	date     time.Time // from games.Day
+	due      time.Time // when to fetch it next
+	failures int       // in a row
+}
+
+// done reports whether there's nothing more to learn about a day that's past.
+// If its games were last fetched before the day began, such as when the
+// computer was off since, there is.
+func (d *tracked) done() bool {
+	return d.Known && allOver(d.Games) && !games.Day(d.Updated).Before(d.date)
+}
+
 // Refresher fetches the scores and keeps the latest. Make one with New.
 type Refresher struct {
-	source Source
-	scores Scores
-
-	day            time.Time // the date scores.Today is for, from games.Day
-	lastNightKnown bool
-	failures       int // in a row
+	source                     Source
+	yesterday, today, tomorrow tracked
 }
 
 // New returns a Refresher that gets its games from source.
@@ -59,20 +78,28 @@ func New(source Source) *Refresher {
 }
 
 // Run refreshes the scores right away and then whenever they're due, until ctx
-// is canceled. It calls publish after every refresh, including one that failed.
+// is canceled. It calls publish at the start, when the day changes, and after
+// every request, including one that failed.
 //
 // It blocks, so give it its own goroutine. publish runs on that goroutine too,
 // and mustn't change the lists it's given.
 func (r *Refresher) Run(ctx context.Context, publish func(Scores)) {
 	for {
-		r.refresh(ctx, time.Now())
-		if ctx.Err() != nil {
-			return
-		}
-		publish(r.scores)
-
 		now := time.Now()
-		due := next(r.scores, r.failures, now)
+		if r.changeDay(now) {
+			publish(r.scores()) // the requests can take a while
+		}
+		// One request at a time, checking today's first again after each.
+		if d := r.firstDue(now); d != nil {
+			r.fetch(ctx, d, now)
+			if ctx.Err() != nil {
+				return
+			}
+			publish(r.scores())
+			continue
+		}
+
+		due := r.nextDue()
 		// Go's timers count time spent asleep, so one that came due during
 		// sleep fires as soon as the computer wakes.
 		select {
@@ -84,79 +111,126 @@ func (r *Refresher) Run(ctx context.Context, publish func(Scores)) {
 	}
 }
 
-// checkWoke forgets earlier failures if the refresh due at due is only starting
+func (r *Refresher) scores() Scores {
+	return Scores{Yesterday: r.yesterday.Day, Today: r.today.Day, Tomorrow: r.tomorrow.Day}
+}
+
+// days is every day, in the order to fetch them.
+func (r *Refresher) days() [3]*tracked {
+	return [...]*tracked{&r.today, &r.yesterday, &r.tomorrow}
+}
+
+// changeDay moves on to the date that's today's at now, and reports whether it
+// wasn't there already. What's known about a date moves along with it, so
+// tomorrow's games become today's, and are shown until they're fetched again.
+func (r *Refresher) changeDay(now time.Time) bool {
+	date := games.Day(now)
+	if date.Equal(r.today.date) {
+		return false
+	}
+	old := r.days()
+	before := [...]tracked{*old[0], *old[1], *old[2]}
+	on := func(date time.Time) tracked {
+		d := tracked{date: date, due: now}
+		for _, b := range before {
+			if b.date.Equal(date) {
+				d.Day = b.Day
+				d.Err = nil // so that a day that never loaded is loading again
+			}
+		}
+		return d
+	}
+	r.yesterday, r.today, r.tomorrow = on(date.AddDate(0, 0, -1)), on(date), on(date.AddDate(0, 0, 1))
+	if r.yesterday.done() {
+		r.yesterday.due = games.NextDay(now)
+	}
+	return true
+}
+
+// firstDue returns the first day to fetch at now, or nil if none is due.
+func (r *Refresher) firstDue(now time.Time) *tracked {
+	for _, d := range r.days() {
+		if !now.Before(d.due) {
+			return d
+		}
+	}
+	return nil
+}
+
+// nextDue returns when the next request is due.
+func (r *Refresher) nextDue() time.Time {
+	return earlier(r.today.due, earlier(r.yesterday.due, r.tomorrow.due))
+}
+
+// checkWoke forgets earlier failures if the request due at due is only starting
 // now because the computer was asleep. Whatever was wrong before may not be
 // now, and the first try often fails because Wi-Fi isn't back yet.
 func (r *Refresher) checkWoke(due, now time.Time) {
-	if now.Sub(due) > liveInterval {
-		r.failures = 0
+	if now.Sub(due) <= liveInterval {
+		return
+	}
+	for _, d := range r.days() {
+		if d.failures > 0 {
+			d.failures, d.due = 0, now
+		}
 	}
 }
 
-// refresh fetches today's games, and last night's if they're shown and not all
-// over. If either fails, the games from before stay.
-func (r *Refresher) refresh(ctx context.Context, now time.Time) {
-	r.changeDay(games.Day(now))
-
-	list, skipped, err := r.source.Games(ctx, r.day)
-	if err == nil {
-		r.scores.Today, r.scores.TodaySkipped, r.scores.TodayKnown = list, skipped, true
-
-		// Last night's games may not be over, even in the morning: the
-		// computer could have gone to sleep in the middle of them.
-		if games.ShowLastNight(list, now) && (!r.lastNightKnown || !allOver(r.scores.LastNight)) {
-			list, skipped, err = r.source.Games(ctx, r.day.AddDate(0, 0, -1))
-			if err == nil {
-				r.scores.LastNight, r.scores.LastNightSkipped, r.lastNightKnown = list, skipped, true
-			}
-		}
-	}
-
-	r.scores.Err = err
+// fetch fetches a day's games, and works out when to do it next. If it fails,
+// the games from before stay. Each day has its own failures, so one that can't
+// be fetched doesn't hold up the others.
+func (r *Refresher) fetch(ctx context.Context, d *tracked, now time.Time) {
+	list, skipped, err := r.source.Games(ctx, d.date)
+	d.Err = err
 	if err != nil {
-		r.failures++
-		return
-	}
-	r.failures = 0
-	r.scores.Updated = now
-}
-
-// changeDay moves on to day, if it isn't already there. Today's games become
-// last night's, unless more than a day has gone by.
-func (r *Refresher) changeDay(day time.Time) {
-	if day.Equal(r.day) {
-		return
-	}
-	if day.AddDate(0, 0, -1).Equal(r.day) {
-		r.scores.LastNight, r.scores.LastNightSkipped, r.lastNightKnown = r.scores.Today, r.scores.TodaySkipped, r.scores.TodayKnown
+		d.failures++
+		d.due = now.Add(retryDelay(d.failures))
 	} else {
-		r.scores.LastNight, r.scores.LastNightSkipped, r.lastNightKnown = nil, 0, false
+		d.failures = 0
+		d.Games, d.Skipped, d.Known, d.Updated = list, skipped, true, now
+		d.due = r.next(d, now)
 	}
-	r.scores.Today, r.scores.TodaySkipped, r.scores.TodayKnown = nil, 0, false
-	r.day = day
+	d.due = earlier(d.due, games.NextDay(now))
 }
 
-// next returns when to refresh after the one that gave s, always after now.
-// failures is how many in a row have failed.
-func next(s Scores, failures int, now time.Time) time.Time {
-	dayChange := games.NextDay(now)
-	if failures > 0 {
-		return earlier(dayChange, now.Add(retryDelay(failures)))
+// next returns when to fetch a day again after a request at now that worked,
+// always after now. It may be after the day changes.
+func (r *Refresher) next(d *tracked, now time.Time) time.Time {
+	switch d {
+	case &r.today:
+		return nextToday(d.Games, now)
+	case &r.tomorrow:
+		return now.Add(tomorrowInterval)
 	}
+	switch {
+	case d.done():
+		return games.NextDay(now)
+	case games.AnyStarted(r.today.Games, now):
+		// A game that the feed still hasn't finished by now may never be.
+		return now.Add(idleInterval)
+	}
+	return now.Add(liveInterval)
+}
 
-	due := earlier(dayChange, now.Add(idleInterval))
-	started := false
-	for _, g := range s.Today {
-		if g.Started(now) {
-			started = true
-		} else if g.State == games.Upcoming && !g.TipoffTBD {
-			due = earlier(due, g.Tipoff)
+// nextToday returns when to fetch today's games again, given the ones at now.
+func nextToday(list []games.Game, now time.Time) time.Time {
+	if games.AnyStarted(list, now) && !allOver(list) {
+		// If a tip-off comes sooner, it's then.
+		return earlier(now.Add(liveInterval), nextTipoff(list, now))
+	}
+	return earlier(now.Add(idleInterval), nextTipoff(list, now))
+}
+
+// nextTipoff returns the first tip-off after now, or a day later if there's
+// none.
+func nextTipoff(list []games.Game, now time.Time) time.Time {
+	first := now.AddDate(0, 0, 1)
+	for _, g := range list {
+		if g.State == games.Upcoming && !g.TipoffTBD && g.Tipoff.After(now) {
+			first = earlier(first, g.Tipoff)
 		}
 	}
-	if started && !allOver(s.Today) || games.ShowLastNight(s.Today, now) && !allOver(s.LastNight) {
-		due = earlier(due, now.Add(liveInterval))
-	}
-	return due
+	return first
 }
 
 // retryDelay is how long to wait after a number of failures in a row: 1, 2, 4,

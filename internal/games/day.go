@@ -1,6 +1,7 @@
 package games
 
 import (
+	"slices"
 	"time"
 	_ "time/tzdata" // builds in the time zone data, which Windows doesn't have
 )
@@ -20,8 +21,7 @@ func mustLoadLocation(name string) *time.Location {
 }
 
 // Day returns the date whose games count as today's at now, as midnight
-// Eastern. It's the same for every user, wherever they are. Last night's games
-// are the ones on the date before, Day(now).AddDate(0, 0, -1).
+// Eastern. It's the same for every user, wherever they are.
 func Day(now time.Time) time.Time {
 	now = now.In(eastern)
 	y, m, d := now.Date()
@@ -39,14 +39,8 @@ func NextDay(now time.Time) time.Time {
 	return time.Date(y, m, d+1, dayStart, 0, 0, 0, eastern)
 }
 
-// ShowLastNight reports whether to still show last night's games, given
-// today's. They stay until today's first tip-off, or until the day changes if
-// there are no games today.
-func ShowLastNight(today []Game, now time.Time) bool {
-	for _, g := range today {
-		if g.Started(now) {
-			return false
-		}
-	}
-	return true
+// AnyStarted reports whether any of a day's games has tipped off, or should have
+// by now.
+func AnyStarted(list []Game, now time.Time) bool {
+	return slices.ContainsFunc(list, func(g Game) bool { return g.Started(now) })
 }

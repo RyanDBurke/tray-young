@@ -43,113 +43,92 @@ func TestPopupRows(t *testing.T) {
 	later := game("DEN", "UTA", games.Game{State: games.Upcoming})
 	final := game("OKC", "HOU", games.Game{State: games.Final, AwayScore: 119, HomeScore: 102, Period: 4})
 	off := game("MIA", "BOS", games.Game{State: games.Postponed})
-	old := game("NYK", "CHI", games.Game{State: games.Final, AwayScore: 110, HomeScore: 104, Period: 5})
-	today := func(list ...games.Game) refresh.Scores {
-		return refresh.Scores{TodayKnown: true, Today: list, Updated: now}
+	known := func(list ...games.Game) refresh.Day {
+		return refresh.Day{Known: true, Games: list, Updated: now}
 	}
-	with := func(s refresh.Scores, change func(*refresh.Scores)) refresh.Scores {
-		change(&s)
-		return s
+	with := func(d refresh.Day, change func(*refresh.Day)) refresh.Day {
+		change(&d)
+		return d
 	}
-	offline := errors.New("offline")
+	fail := func(d *refresh.Day) { d.Err = errors.New("offline") }
+	skip := func(n int) func(*refresh.Day) { return func(d *refresh.Day) { d.Skipped = n } }
+	const liveRow, laterRow, finalRow, offRow = "LAL|88|PHX|91|Q3 4:44", "DEN||UTA||9:00 PM", "OKC|119|HOU|102|Final", "MIA||BOS||Postponed"
 
 	tests := []struct {
-		name             string
-		scores           refresh.Scores
-		today, lastNight []string
+		name  string
+		day   whichDay
+		d     refresh.Day
+		teams []string
+		want  []string
 	}{
-		{"a busy night", with(today(off, final, later, live), func(s *refresh.Scores) { s.LastNight = []games.Game{old} }),
-			[]string{"LAL|88|PHX|91|Q3 4:44", "DEN||UTA||9:00 PM", "OKC|119|HOU|102|Final", "MIA||BOS||Postponed"}, nil},
-		{"before the first tip-off", with(today(later), func(s *refresh.Scores) { s.LastNight = []games.Game{old} }),
-			[]string{"DEN||UTA||9:00 PM"}, []string{"(NYK|110|CHI|104|Final/OT)"}},
-		{"no games", with(today(), func(s *refresh.Scores) { s.LastNight = []games.Game{old} }),
-			[]string{"No games today"}, []string{"(NYK|110|CHI|104|Final/OT)"}},
-		{"out of date", with(today(live), func(s *refresh.Scores) { s.Err = offline }),
-			[]string{"Scores from 8:00 PM", "LAL|88|PHX|91|Q3 4:44"}, nil},
-		{"never worked", refresh.Scores{Err: offline}, []string{"Can't get today's games"}, nil},
-		{"today's failed, last night's are known", refresh.Scores{Err: offline, Updated: now, LastNight: []games.Game{old}},
-			[]string{"Can't get today's games"}, []string{"(NYK|110|CHI|104|Final/OT)"}},
-		{"only last night's failed", refresh.Scores{TodayKnown: true, Today: []games.Game{later}, Err: offline},
-			[]string{"Can't get last night's games", "DEN||UTA||9:00 PM"}, nil},
-		{"one couldn't be read", with(today(live), func(s *refresh.Scores) { s.TodaySkipped, s.LastNightSkipped = 1, 5 }),
-			[]string{"1 game couldn't be read", "LAL|88|PHX|91|Q3 4:44"}, nil},
-		{"more couldn't be read", with(today(later), func(s *refresh.Scores) { s.TodaySkipped, s.LastNightSkipped = 1, 1 }),
-			[]string{"2 games couldn't be read", "DEN||UTA||9:00 PM"}, nil},
+		{"a busy night", today, known(off, final, later, live), nil, []string{liveRow, laterRow, finalRow, offRow}},
+		{"yesterday", yesterday, known(final, off), nil, []string{finalRow, offRow}},
+		{"tomorrow", tomorrow, known(later), nil, []string{laterRow}},
+
+		{"none yesterday", yesterday, known(), nil, []string{"No games yesterday"}},
+		{"none today", today, known(), nil, []string{"No games today"}},
+		{"none tomorrow", tomorrow, known(), nil, []string{"No games tomorrow"}},
+
+		{"loading yesterday", yesterday, refresh.Day{}, nil, []string{"Getting yesterday's games…"}},
+		{"loading today", today, refresh.Day{}, nil, []string{"Getting today's games…"}},
+		{"loading tomorrow", tomorrow, refresh.Day{}, nil, []string{"Getting tomorrow's games…"}},
+
+		{"yesterday failed", yesterday, with(refresh.Day{}, fail), nil, []string{"Can't get yesterday's games"}},
+		{"today failed", today, with(refresh.Day{}, fail), nil, []string{"Can't get today's games"}},
+		{"tomorrow failed", tomorrow, with(refresh.Day{}, fail), nil, []string{"Can't get tomorrow's games"}},
+
+		{"yesterday is old", yesterday, with(known(final), fail), nil, []string{"Scores from 8:00 PM", finalRow}},
+		{"today is old", today, with(known(live), fail), nil, []string{"Scores from 8:00 PM", liveRow}},
+		{"tomorrow is old", tomorrow, with(known(later), fail), nil, []string{"Schedule from 8:00 PM", laterRow}},
+
+		{"one couldn't be read", today, with(known(live), skip(1)), nil, []string{"1 game couldn't be read", liveRow}},
+		{"more couldn't be read", yesterday, with(known(final), skip(2)), nil, []string{"2 games couldn't be read", finalRow}},
+
+		// The user's teams come first, below what's wrong.
+		{"one team", today, with(known(off, final, later, live), fail), []string{"HOU"},
+			[]string{"Scores from 8:00 PM", star + finalRow, liveRow, laterRow, offRow}},
+		{"three teams", today, known(off, final, later, live), []string{"BOS", "HOU", "UTA"},
+			[]string{star + laterRow, star + finalRow, star + offRow, liveRow}},
+		{"both teams of a game", today, known(final, live), []string{"LAL", "PHX"}, []string{star + liveRow, finalRow}},
+		{"a team yesterday", yesterday, known(final, off), []string{"MIA"}, []string{star + offRow, finalRow}},
+		{"a team tomorrow", tomorrow, known(off, later), []string{"BOS"}, []string{star + offRow, laterRow}},
+		{"a team that isn't playing", today, known(live), []string{"SAS"}, []string{liveRow}},
 	}
 	clock := func(t time.Time) string { return games.ClockText(t, time.UTC, false) }
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotToday, gotLastNight := popupRows(&tt.scores, now, clock, nil)
-			if got := lines(gotToday); !slices.Equal(got, tt.today) {
-				t.Errorf("today: got %q, want %q", got, tt.today)
-			}
-			if got := lines(gotLastNight); !slices.Equal(got, tt.lastNight) {
-				t.Errorf("last night: got %q, want %q", got, tt.lastNight)
+			if got := lines(popupRows(tt.d, tt.day, clock, tt.teams)); !slices.Equal(got, tt.want) {
+				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
-	}
-
-	// The user's teams come first, below what's wrong.
-	all := with(today(off, final, later, live), func(s *refresh.Scores) { s.Err = offline })
-	morning := with(today(later), func(s *refresh.Scores) { s.LastNight = []games.Game{final, old} })
-	teams := []struct {
-		teams            []string
-		scores           refresh.Scores
-		today, lastNight []string
-	}{
-		{[]string{"HOU"}, all, []string{"Scores from 8:00 PM", "★OKC|119|HOU|102|Final", "LAL|88|PHX|91|Q3 4:44", "DEN||UTA||9:00 PM", "MIA||BOS||Postponed"}, nil},
-		{[]string{"MIA"}, all, []string{"Scores from 8:00 PM", "★MIA||BOS||Postponed", "LAL|88|PHX|91|Q3 4:44", "DEN||UTA||9:00 PM", "OKC|119|HOU|102|Final"}, nil},
-		{[]string{"BOS", "HOU", "UTA"}, all, []string{"Scores from 8:00 PM", "★DEN||UTA||9:00 PM", "★OKC|119|HOU|102|Final", "★MIA||BOS||Postponed", "LAL|88|PHX|91|Q3 4:44"}, nil},
-		{[]string{"LAL", "PHX"}, all, []string{"Scores from 8:00 PM", "★LAL|88|PHX|91|Q3 4:44", "DEN||UTA||9:00 PM", "OKC|119|HOU|102|Final", "MIA||BOS||Postponed"}, nil},
-		{[]string{"SAS"}, morning, []string{"DEN||UTA||9:00 PM"}, []string{"(OKC|119|HOU|102|Final)", "(NYK|110|CHI|104|Final/OT)"}},
-		{[]string{"CHI"}, morning, []string{"DEN||UTA||9:00 PM"}, []string{"(★NYK|110|CHI|104|Final/OT)", "(OKC|119|HOU|102|Final)"}},
-	}
-	for _, tt := range teams {
-		gotToday, gotLastNight := popupRows(&tt.scores, now, clock, tt.teams)
-		if got := lines(gotToday); !slices.Equal(got, tt.today) {
-			t.Errorf("%s, today: got %q, want %q", tt.teams, got, tt.today)
-		}
-		if got := lines(gotLastNight); !slices.Equal(got, tt.lastNight) {
-			t.Errorf("%s, last night: got %q, want %q", tt.teams, got, tt.lastNight)
-		}
-	}
-
-	// So it's still there when last night's list is cut short.
-	gotToday, gotLastNight := popupRows(&morning, now, clock, []string{"CHI"})
-	cut, _ := joinRows(gotToday, append(gotLastNight, gotLastNight[1]), 3, 4)
-	if want := []string{"DEN||UTA||9:00 PM", "(Last night)", "(★NYK|110|CHI|104|Final/OT)", "(+2 more)"}; !slices.Equal(lines(cut), want) {
-		t.Errorf("cut short: got %q, want %q", lines(cut), want)
-	}
-
-	if got, _ := popupRows(nil, now, clock, []string{"LAL"}); !slices.Equal(lines(got), []string{"Getting scores…"}) {
-		t.Errorf("before the first refresh: got %q", lines(got))
 	}
 }
 
-func TestJoinRows(t *testing.T) {
-	some := func(text string, n int) []row { return slices.Repeat([]row{{text: text}}, n) }
-	tests := []struct {
-		name             string
-		today, lastNight int
-		most, mostTight  int
-		want             []string
-		tight            bool
-	}{
-		{"today only", 2, 0, 9, 12, []string{"t", "t"}, false},
-		{"both", 2, 2, 9, 12, []string{"t", "t", "(Last night)", "n", "n"}, false},
-		{"just fits", 2, 2, 5, 6, []string{"t", "t", "(Last night)", "n", "n"}, false},
-		{"tight", 2, 2, 4, 5, []string{"t", "t", "(Last night)", "n", "n"}, true},
-		{"cut", 2, 5, 4, 5, []string{"t", "t", "(Last night)", "n", "(+4 more)"}, true},
-		{"room for the heading only", 2, 5, 3, 4, []string{"t", "t", "(Last night)", "(+5 more)"}, true},
-		{"no room for last night", 2, 5, 2, 3, []string{"t", "t"}, false},
-		{"today's are never cut", 4, 5, 1, 2, []string{"t", "t", "t", "t"}, true},
+func TestScoresOf(t *testing.T) {
+	s := &refresh.Scores{Yesterday: refresh.Day{Skipped: 1}, Today: refresh.Day{Skipped: 2}, Tomorrow: refresh.Day{Skipped: 3}}
+	for day, want := range map[whichDay]int{yesterday: 1, today: 2, tomorrow: 3} {
+		if got := scoresOf(s, day).Skipped; got != want {
+			t.Errorf("%s: got day %d, want %d", dayNames[day], got, want)
+		}
+		if !scoresOf(nil, day).Loading() {
+			t.Errorf("%s isn't loading before the first scores", dayNames[day])
+		}
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, tight := joinRows(some("t", tt.today), some("n", tt.lastNight), tt.most, tt.mostTight)
-			if !slices.Equal(lines(got), tt.want) || tight != tt.tight {
-				t.Errorf("got %q, tight %v; want %q, tight %v", lines(got), tight, tt.want, tt.tight)
-			}
-		})
+}
+
+func TestCutRows(t *testing.T) {
+	rows := []row{{text: "a"}, {text: "b"}, {text: "c"}, {text: "d"}}
+	for most, want := range map[int][]string{
+		5: {"a", "b", "c", "d"},
+		4: {"a", "b", "c", "d"},
+		3: {"a", "b", "(+2 more)"},
+		1: {"(+4 more)"},
+	} {
+		if got := lines(cutRows(rows, most)); !slices.Equal(got, want) {
+			t.Errorf("room for %d: got %q, want %q", most, got, want)
+		}
+	}
+	if rows[2].text != "c" {
+		t.Error("the list it was given has changed")
 	}
 }

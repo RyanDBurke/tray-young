@@ -31,9 +31,10 @@ const (
 	pinTries      = 60
 
 	// The popup timer runs while the popup is open, and closes it once the
-	// mouse has left the icon. Windows doesn't always say that it has.
+	// mouse has been off both the icon and the popup for popupTicksOff ticks.
 	popupTimer    = 2
 	popupInterval = 100 // milliseconds
+	popupTicksOff = 3
 
 	iconID = 1
 )
@@ -48,7 +49,7 @@ type look struct {
 // tray is the running tray. Only its own thread touches it, apart from latest.
 type tray struct {
 	hwnd   windows.HWND
-	latest atomic.Pointer[refresh.Scores] // nil until the first refresh is done
+	latest atomic.Pointer[refresh.Scores] // nil until the first ones arrive
 	teams  []string                       // the user's, by their abbreviations
 
 	added    bool // the icon is in the tray
@@ -126,7 +127,7 @@ func (t *tray) createWindow() error {
 	var err error
 	t.hwnd, err = win.CreateHiddenWindow(class, windows.StringToUTF16Ptr(appName), instance)
 	if err == nil {
-		t.popup.create(instance)
+		t.popup.create(instance, t.updatePopup)
 	}
 	return err
 }
@@ -153,7 +154,11 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		case win.NIN_POPUPOPEN:
 			t.openPopup(wParam)
 		case win.NIN_POPUPCLOSE:
-			t.closePopup()
+			// With the mouse, this comes as soon as it leaves the icon, which
+			// may be to go to the popup. The timer sees where it went.
+			if t.popup.byKeyboard {
+				t.closePopup()
+			}
 		}
 		return 0
 	case wmScores:
@@ -164,7 +169,7 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		case setupTimer:
 			t.setUp()
 		case popupTimer:
-			if icon, err := t.iconRect(); err != nil || t.popup.left(icon) {
+			if t.popup.left() {
 				t.closePopup()
 			}
 		}
@@ -222,7 +227,7 @@ func (t *tray) update() {
 	t.added = win.ShellNotifyIcon(win.NIM_MODIFY, &nid) == nil
 
 	if t.popup.open {
-		t.showPopup()
+		t.updatePopup()
 	}
 }
 
@@ -248,34 +253,35 @@ func (t *tray) openPopup(anchor uintptr) {
 	// For the keyboard, Windows gives the icon's corner. Otherwise the mouse
 	// should be there, unless it has already left.
 	x, y := int(int16(anchor)), int(int16(anchor>>16))
-	t.popup.byKeyboard = false
-	if !mouseIn(icon) {
-		if image.Pt(x, y) != icon.Min {
-			return
-		}
-		t.popup.byKeyboard = true
-	}
-	t.showPopup()
-}
-
-// showPopup opens the popup or brings it up to date. If that fails, Windows'
-// own hover text is used from then on.
-func (t *tray) showPopup() {
-	icon, err := t.iconRect()
-	if err != nil {
-		t.closePopup()
+	byKeyboard := !mouseIn(icon)
+	if byKeyboard && image.Pt(x, y) != icon.Min {
 		return
 	}
-	err = t.popup.show(icon, t.latest.Load(), t.teams)
+	err = t.popup.openAt(icon, byKeyboard)
 	if err == nil {
 		// Without the timer, nothing might close it.
 		err = win.SetTimer(t.hwnd, popupTimer, popupInterval)
 	}
 	if err != nil {
-		t.closePopup()
-		t.popup.failed = true
-		t.update()
+		t.popupFailed()
+		return
 	}
+	t.updatePopup()
+}
+
+// updatePopup brings the open popup up to date.
+func (t *tray) updatePopup() {
+	if t.popup.update(t.latest.Load(), t.teams) != nil {
+		t.popupFailed()
+	}
+}
+
+// popupFailed closes the popup. Windows' own hover text is used from then on, or
+// until a Windows setting changes.
+func (t *tray) popupFailed() {
+	t.closePopup()
+	t.popup.failed = true
+	t.update()
 }
 
 func (t *tray) closePopup() {

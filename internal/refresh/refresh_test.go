@@ -1,8 +1,10 @@
 package refresh
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -19,7 +21,7 @@ func at(s string) time.Time {
 	return t
 }
 
-func TestNext(t *testing.T) {
+func TestNextToday(t *testing.T) {
 	const day = "2026-12-28T"
 	game := func(s games.State, tipoff string) games.Game {
 		return games.Game{State: s, Tipoff: at(day + tipoff + ":00-05:00")}
@@ -32,45 +34,26 @@ func TestNext(t *testing.T) {
 	type list = []games.Game
 
 	tests := []struct {
-		name             string
-		today, lastNight list
-		failures         int
-		now, want        string // Eastern
+		name      string
+		today     list
+		now, want string // Eastern
 	}{
-		{"no games", nil, nil, 0, "12:00:00", "13:00:00"},
-		{"long before the first tip-off", list{upcoming7, upcoming10}, nil, 0, "12:00:00", "13:00:00"},
-		{"under an hour before it", list{upcoming10, upcoming7}, nil, 0, "18:20:00", "19:00:00"},
-		{"seconds before it", list{upcoming7}, nil, 0, "18:59:50", "19:00:00"},
-		{"tip-off time, not marked live yet", list{upcoming7}, nil, 0, "19:00:00", "19:01:00"},
-		{"live", list{live, upcoming10}, nil, 0, "20:00:00", "20:01:00"},
-		{"seconds before a later tip-off", list{live, upcoming10}, nil, 0, "21:59:30", "22:00:00"},
-		{"between games", list{final, upcoming10}, nil, 0, "21:40:00", "21:41:00"},
-		{"all final", list{final, final}, nil, 0, "22:00:00", "23:00:00"},
-		{"the rest were called off", list{final, postponed, canceled}, nil, 0, "22:00:00", "23:00:00"},
-		{"only a postponed game", list{postponed}, nil, 0, "20:00:00", "21:00:00"},
-		{"no time set yet", list{tbd}, nil, 0, "12:00:00", "13:00:00"},
-
-		{"last night is over", list{upcoming7}, list{final}, 0, "09:00:00", "10:00:00"},
-		{"last night isn't over", list{upcoming7}, list{final, live}, 0, "09:00:00", "09:01:00"},
-		{"last night isn't over, no games today", nil, list{live}, 0, "09:00:00", "09:01:00"},
-		{"last night is no longer shown", list{final}, list{live}, 0, "22:00:00", "23:00:00"},
-
-		{"just before the day changes", list{final}, nil, 0, "02:30:00", "03:00:00"},
-		{"live as the day changes", list{live}, nil, 0, "02:59:30", "03:00:00"},
-		{"just after the day changes", nil, nil, 0, "03:00:00", "04:00:00"},
-
-		{"1st failure", list{live}, nil, 1, "20:00:00", "20:01:00"},
-		{"2nd failure", list{live}, nil, 2, "20:00:00", "20:02:00"},
-		{"3rd failure", list{live}, nil, 3, "20:00:00", "20:04:00"},
-		{"4th failure", list{live}, nil, 4, "20:00:00", "20:08:00"},
-		{"5th failure", list{live}, nil, 5, "20:00:00", "20:15:00"},
-		{"1000th failure", nil, nil, 1000, "20:00:00", "20:15:00"},
-		{"failing as the day changes", nil, nil, 5, "02:50:00", "03:00:00"},
+		{"no games", nil, "12:00:00", "13:00:00"},
+		{"long before the first tip-off", list{upcoming7, upcoming10}, "12:00:00", "13:00:00"},
+		{"under an hour before it", list{upcoming10, upcoming7}, "18:20:00", "19:00:00"},
+		{"seconds before it", list{upcoming7}, "18:59:50", "19:00:00"},
+		{"tip-off time, not marked live yet", list{upcoming7}, "19:00:00", "19:01:00"},
+		{"live", list{live, upcoming10}, "20:00:00", "20:01:00"},
+		{"seconds before a later tip-off", list{live, upcoming10}, "21:59:30", "22:00:00"},
+		{"between games", list{final, upcoming10}, "21:40:00", "21:41:00"},
+		{"all final", list{final, final}, "22:00:00", "23:00:00"},
+		{"the rest were called off", list{final, postponed, canceled}, "22:00:00", "23:00:00"},
+		{"only a postponed game", list{postponed}, "20:00:00", "21:00:00"},
+		{"no time set yet", list{tbd}, "12:00:00", "13:00:00"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			now := at(day + tt.now + "-05:00")
-			got := next(Scores{Today: tt.today, LastNight: tt.lastNight}, tt.failures, now)
+			got := nextToday(tt.today, at(day+tt.now+"-05:00"))
 			if want := at(day + tt.want + "-05:00"); !got.Equal(want) {
 				t.Errorf("got %v, want %v", got.In(want.Location()).Format(time.TimeOnly), tt.want)
 			}
@@ -78,11 +61,60 @@ func TestNext(t *testing.T) {
 	}
 }
 
-// fake is a Source with whatever games and failure a test gives it.
+// When yesterday is fetched again depends on whether today's games are on.
+func TestNextYesterday(t *testing.T) {
+	const change = "2026-12-29T03:00:00-05:00"
+	upcoming, live, final := in(games.Upcoming, monTip), in(games.Live, monTip), in(games.Final, monTip)
+	tests := []struct {
+		name             string
+		yesterday, today []games.Game
+		now, want        string
+	}{
+		{"over", final, upcoming, "2026-12-28T09:00:00-05:00", change},
+		{"no games", nil, upcoming, "2026-12-28T09:00:00-05:00", change},
+		{"called off", in(games.Postponed, sunTip), upcoming, "2026-12-28T09:00:00-05:00", change},
+		{"not over", live, upcoming, "2026-12-28T09:00:00-05:00", "2026-12-28T09:01:00-05:00"},
+		{"not over, no games today", live, nil, "2026-12-28T09:00:00-05:00", "2026-12-28T09:01:00-05:00"},
+		{"not over, today's are on", live, live, "2026-12-28T20:00:00-05:00", "2026-12-28T21:00:00-05:00"},
+	}
+	for _, tt := range tests {
+		r := New(&fake{days: map[string][]games.Game{sun: tt.yesterday, mon: tt.today}})
+		step(t, r, tt.now)
+		if want := at(tt.want); !r.yesterday.due.Equal(want) {
+			t.Errorf("%s: got %v, want %v", tt.name, r.yesterday.due, want)
+		}
+	}
+}
+
+// Nothing waits past 3 AM, whether the last request worked or not.
+func TestDueByDayChange(t *testing.T) {
+	change := at("2026-12-29T03:00:00-05:00")
+	for _, err := range []error{nil, errors.New("offline")} {
+		r := New(&fake{err: err, days: map[string][]games.Game{mon: in(games.Live, monTip)}})
+		step(t, r, "2026-12-29T02:59:30-05:00")
+		for _, d := range r.days() {
+			if !d.due.Equal(change) {
+				t.Errorf("error %v: %s is due at %v", err, d.date.Format(time.DateOnly), d.due)
+			}
+		}
+	}
+}
+
+func TestRetryDelay(t *testing.T) {
+	for failures, minutes := range map[int]time.Duration{1: 1, 2: 2, 3: 4, 4: 8, 5: 15, 1000: 15} {
+		if got := retryDelay(failures); got != minutes*time.Minute {
+			t.Errorf("after %d failures: got %v, want %d minutes", failures, got, minutes)
+		}
+	}
+}
+
+// fake is a Source with whatever games and failures a test gives it.
 type fake struct {
 	days  map[string][]games.Game // by date, such as "2026-12-28"
-	err   error
-	asked []string // the dates requested since the last check
+	err   error                   // for every date
+	errs  map[string]error        // by date
+	asked []string                // the dates requested since the last check
+	onAsk func(date string)       // if set, called at each request
 
 	skipped map[string]int // games that couldn't be read, by date
 }
@@ -90,8 +122,11 @@ type fake struct {
 func (f *fake) Games(_ context.Context, day time.Time) ([]games.Game, int, error) {
 	date := day.Format(time.DateOnly)
 	f.asked = append(f.asked, date)
-	if f.err != nil {
-		return nil, 0, f.err
+	if f.onAsk != nil {
+		f.onAsk(date)
+	}
+	if err := cmp.Or(f.err, f.errs[date]); err != nil {
+		return nil, 0, err
 	}
 	return f.days[date], f.skipped[date], nil
 }
@@ -110,113 +145,192 @@ func in(s games.State, tipoff string) []games.Game {
 }
 
 const (
-	sun, mon, tue = "2026-12-27", "2026-12-28", "2026-12-29"
-	sunTip        = "2026-12-27T19:00:00-05:00"
-	monTip        = "2026-12-28T19:00:00-05:00"
+	sat, sun, mon, tue = "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"
+	sunTip             = "2026-12-27T19:00:00-05:00"
+	monTip             = "2026-12-28T19:00:00-05:00"
+	tueTip             = "2026-12-29T19:00:00-05:00"
 )
 
+// step does everything that's due at when, the way Run does.
+func step(t *testing.T, r *Refresher, when string) {
+	t.Helper()
+	now := at(when)
+	r.changeDay(now)
+	for range 10 {
+		d := r.firstDue(now)
+		if d == nil {
+			return
+		}
+		r.fetch(t.Context(), d, now)
+	}
+	t.Fatalf("at %s, a day is still due after it was fetched", when)
+}
+
 // The computer sleeps from the middle of a game until the next morning.
-func TestRefreshAfterSleepingThroughAGame(t *testing.T) {
+func TestSleepThroughAGame(t *testing.T) {
 	f := &fake{days: map[string][]games.Game{
 		sun: in(games.Live, sunTip),
 		mon: in(games.Upcoming, monTip),
 	}}
 	r := New(f)
-	r.refresh(t.Context(), at("2026-12-27T20:00:00-05:00"))
-	f.check(t, sun) // last night's aren't shown during games, so not fetched
+	step(t, r, "2026-12-27T20:00:00-05:00")
+	f.check(t, sun, sat, mon)
 
 	f.days[sun] = in(games.Final, sunTip)
-	r.refresh(t.Context(), at("2026-12-28T08:00:00-05:00"))
-	f.check(t, mon, sun)
-	if s := r.scores; len(s.LastNight) != 1 || s.LastNight[0].State != games.Final || s.Today[0].State != games.Upcoming {
+	step(t, r, "2026-12-28T08:00:00-05:00")
+	f.check(t, mon, sun, tue)
+	if s := r.scores(); len(s.Yesterday.Games) != 1 || s.Yesterday.Games[0].State != games.Final || s.Today.Games[0].State != games.Upcoming {
 		t.Errorf("got %+v", s)
 	}
 
 	// Once they're all over, there's no need to ask again.
-	r.refresh(t.Context(), at("2026-12-28T09:00:00-05:00"))
+	step(t, r, "2026-12-28T09:00:00-05:00")
 	f.check(t, mon)
 }
 
-func TestRefreshAtStartup(t *testing.T) {
-	f := &fake{days: map[string][]games.Game{sun: in(games.Final, sunTip)}}
+// It sleeps past the next day's first tip-off too.
+func TestSleepPastTheNextTipoff(t *testing.T) {
+	f := &fake{days: map[string][]games.Game{sun: in(games.Live, sunTip)}}
 	r := New(f)
-	now := at("2026-12-28T09:00:00-05:00")
-	r.refresh(t.Context(), now)
-	f.check(t, mon, sun)
-	if s := r.scores; !s.TodayKnown || len(s.Today) != 0 || len(s.LastNight) != 1 || s.Err != nil || !s.Updated.Equal(now) {
-		t.Errorf("got %+v", s)
+	step(t, r, "2026-12-27T20:00:00-05:00")
+	f.check(t, sun, sat, mon)
+
+	f.days[sun], f.days[mon] = in(games.Final, sunTip), in(games.Live, monTip)
+	step(t, r, "2026-12-28T20:00:00-05:00")
+	f.check(t, mon, sun, tue)
+	if y := r.scores().Yesterday; len(y.Games) != 1 || y.Games[0].State != games.Final {
+		t.Errorf("yesterday: got %+v", y)
 	}
 }
 
-func TestRefreshAfterDaysAway(t *testing.T) {
-	f := &fake{days: map[string][]games.Game{sun: in(games.Final, sunTip)}}
+func TestStartDuringGames(t *testing.T) {
+	f := &fake{days: map[string][]games.Game{sun: in(games.Final, sunTip), mon: in(games.Live, monTip), tue: in(games.Upcoming, tueTip)}}
 	r := New(f)
-	r.refresh(t.Context(), at("2026-12-27T22:00:00-05:00"))
-	f.check(t, sun)
-	r.refresh(t.Context(), at("2026-12-29T09:00:00-05:00"))
-	f.check(t, tue, mon)
-	if len(r.scores.LastNight) != 0 {
-		t.Errorf("Sunday's games count as last night's on Tuesday: %+v", r.scores)
+	now := "2026-12-28T20:00:00-05:00"
+	step(t, r, now)
+	f.check(t, mon, sun, tue)
+	for name, d := range map[string]Day{"yesterday": r.scores().Yesterday, "today": r.scores().Today, "tomorrow": r.scores().Tomorrow} {
+		if !d.Known || len(d.Games) != 1 || d.Err != nil || !d.Updated.Equal(at(now)) {
+			t.Errorf("%s: got %+v", name, d)
+		}
 	}
 }
 
-// The counts of games that couldn't be read belong to a day, as the games do.
-func TestRefreshSkipped(t *testing.T) {
+// At 3 AM each list moves along a day. Tomorrow's is shown as today's until the
+// new one arrives.
+func TestDayChange(t *testing.T) {
 	f := &fake{
 		days:    map[string][]games.Game{sun: in(games.Final, sunTip), mon: in(games.Upcoming, monTip)},
 		skipped: map[string]int{sun: 2, mon: 1},
 	}
 	r := New(f)
-	check := func(when string, today, lastNight int) {
-		t.Helper()
-		r.refresh(t.Context(), at(when))
-		if s := r.scores; s.TodaySkipped != today || s.LastNightSkipped != lastNight {
-			t.Errorf("%s: %d skipped today and %d last night, want %d and %d", when, s.TodaySkipped, s.LastNightSkipped, today, lastNight)
-		}
-	}
-	check("2026-12-27T22:00:00-05:00", 2, 0)
-	check("2026-12-28T09:00:00-05:00", 1, 2) // carried over
-	check("2026-12-30T09:00:00-05:00", 0, 0)
+	step(t, r, "2026-12-27T23:00:00-05:00")
+	f.check(t, sun, sat, mon)
 
-	r = New(f)
-	check("2026-12-28T09:00:00-05:00", 1, 2) // fetched
+	before := r.scores()
+	if r.changeDay(at("2026-12-28T02:59:59-05:00")) {
+		t.Error("the day changed before 3 AM")
+	}
+	if !r.changeDay(at("2026-12-28T03:00:00-05:00")) {
+		t.Error("the day didn't change at 3 AM")
+	}
+	s := r.scores()
+	if !reflect.DeepEqual(s.Yesterday, before.Today) || !reflect.DeepEqual(s.Today, before.Tomorrow) || !s.Tomorrow.Loading() {
+		t.Errorf("got %+v", s)
+	}
+	if s.Yesterday.Skipped != 2 || s.Today.Skipped != 1 {
+		t.Errorf("%d and %d skipped, want 2 and 1", s.Yesterday.Skipped, s.Today.Skipped)
+	}
+	step(t, r, "2026-12-28T03:00:00-05:00")
+	f.check(t, mon, tue) // Sunday's are over
 }
 
-func TestRefreshFailure(t *testing.T) {
+func TestDaysAway(t *testing.T) {
+	f := &fake{days: map[string][]games.Game{sun: in(games.Final, sunTip)}}
+	r := New(f)
+	step(t, r, "2026-12-27T22:00:00-05:00")
+	f.check(t, sun, sat, mon)
+
+	// On Sunday, Monday had no games. That was before Monday began, so it's
+	// worth asking again.
+	step(t, r, "2026-12-29T09:00:00-05:00")
+	f.check(t, tue, mon, "2026-12-30")
+	if s := r.scores(); len(s.Yesterday.Games) != 0 || len(s.Today.Games) != 0 {
+		t.Errorf("Sunday's games are still there on Tuesday: %+v", s)
+	}
+
+	r.changeDay(at("2027-01-05T09:00:00-05:00"))
+	if s := r.scores(); !s.Yesterday.Loading() || !s.Today.Loading() || !s.Tomorrow.Loading() {
+		t.Errorf("a week later: got %+v", s)
+	}
+}
+
+func TestFailure(t *testing.T) {
 	f := &fake{days: map[string][]games.Game{sun: in(games.Live, sunTip)}}
 	r := New(f)
 	worked := at("2026-12-27T20:00:00-05:00")
-	r.refresh(t.Context(), worked)
+	step(t, r, "2026-12-27T20:00:00-05:00")
 
 	f.err = errors.New("offline")
-	r.refresh(t.Context(), worked.Add(time.Minute))
-	r.refresh(t.Context(), worked.Add(3*time.Minute))
-	if s := r.scores; s.Err == nil || !s.Updated.Equal(worked) || len(s.Today) != 1 || !s.TodayKnown || r.failures != 2 {
-		t.Errorf("during the game: got %+v after %d failures", s, r.failures)
+	step(t, r, "2026-12-27T20:01:00-05:00")
+	step(t, r, "2026-12-27T20:03:00-05:00")
+	if d := r.scores().Today; d.Err == nil || !d.Updated.Equal(worked) || len(d.Games) != 1 || !d.Known || r.today.failures != 2 {
+		t.Errorf("during the game: got %+v after %d failures", d, r.today.failures)
 	}
 
-	// Still failing the next morning: today's games aren't known, which
+	// Still failing the next morning. Tuesday's games were never known, which
 	// mustn't look like a day with none.
-	r.refresh(t.Context(), at("2026-12-28T08:00:00-05:00"))
-	if s := r.scores; s.TodayKnown || len(s.Today) != 0 || len(s.LastNight) != 1 || !s.Updated.Equal(worked) {
-		t.Errorf("the next morning: got %+v", s)
+	step(t, r, "2026-12-28T08:00:00-05:00")
+	s := r.scores()
+	if d := s.Tomorrow; d.Known || d.Loading() || d.Err == nil {
+		t.Errorf("tomorrow: got %+v", d)
+	}
+	if d := s.Yesterday; len(d.Games) != 1 || !d.Updated.Equal(worked) || d.Err == nil {
+		t.Errorf("yesterday: got %+v", d)
 	}
 
 	f.err = nil
-	r.refresh(t.Context(), at("2026-12-28T08:15:00-05:00"))
-	if s := r.scores; s.Err != nil || !s.TodayKnown || r.failures != 0 {
-		t.Errorf("working again: got %+v after %d failures", s, r.failures)
+	step(t, r, "2026-12-28T08:15:00-05:00")
+	if d := r.scores().Tomorrow; d.Err != nil || !d.Known || r.tomorrow.failures != 0 {
+		t.Errorf("working again: got %+v after %d failures", d, r.tomorrow.failures)
+	}
+}
+
+// One day failing doesn't slow the others down.
+func TestOneDayFails(t *testing.T) {
+	f := &fake{
+		days: map[string][]games.Game{mon: in(games.Live, monTip)},
+		errs: map[string]error{sun: errors.New("offline")},
+	}
+	r := New(f)
+	now := at("2026-12-28T20:00:00-05:00")
+	for minute := range 20 {
+		step(t, r, now.Format(time.RFC3339))
+		if want := now.Add(time.Minute); !r.today.due.Equal(want) {
+			t.Fatalf("after %d minutes, today is next due at %v, want %v", minute, r.today.due, want)
+		}
+		now = r.today.due
+	}
+	if s := r.scores(); s.Today.Err != nil || s.Tomorrow.Err != nil || s.Yesterday.Err == nil || r.yesterday.failures != 5 {
+		t.Errorf("got %+v after %d failures", s, r.yesterday.failures)
 	}
 }
 
 func TestCheckWoke(t *testing.T) {
 	due := at("2026-12-28T08:00:00-05:00")
-	r := &Refresher{failures: 5}
-	if r.checkWoke(due, due.Add(time.Second)); r.failures != 5 {
+	later := due.Add(5 * time.Hour)
+	r := New(&fake{})
+	r.today = tracked{failures: 5, due: due.Add(10 * time.Minute)}
+	r.tomorrow = tracked{due: later}
+	if r.checkWoke(due, due.Add(time.Second)); r.today.failures != 5 {
 		t.Error("forgot the failures without a sleep")
 	}
-	if r.checkWoke(due, due.Add(time.Hour)); r.failures != 0 {
-		t.Error("kept the failures after a sleep")
+	now := due.Add(2 * time.Minute)
+	if r.checkWoke(due, now); r.today.failures != 0 || !r.today.due.Equal(now) {
+		t.Errorf("after a sleep: %d failures, due at %v", r.today.failures, r.today.due)
+	}
+	if !r.tomorrow.due.Equal(later) {
+		t.Error("a day that hadn't failed is due early")
 	}
 }
 
@@ -224,43 +338,68 @@ func TestCheckWoke(t *testing.T) {
 // waiting. It starts at midnight UTC on January 1, 2000, which is 7 PM Eastern.
 func TestRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		const today = "1999-12-31"
+		const yesterday, today, tomorrow = "1999-12-30", "1999-12-31", "2000-01-01"
 		start := time.Now()
 		f := &fake{days: map[string][]games.Game{today: {{State: games.Upcoming, Tipoff: start.Add(30 * time.Minute)}}}}
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 
-		var got []time.Duration // when each refresh came
-		go New(f).Run(ctx, func(s Scores) {
-			got = append(got, time.Since(start))
-			switch len(got) {
-			case 3:
+		type request struct {
+			after time.Duration
+			date  string
+		}
+		var got []request
+		f.onAsk = func(date string) {
+			got = append(got, request{time.Since(start), date})
+			switch time.Since(start) {
+			case 32 * time.Minute:
 				f.days[today] = []games.Game{{State: games.Final, Tipoff: start}}
-			case 4:
+			case 92 * time.Minute:
 				f.err = errors.New("offline")
+			case 122 * time.Minute:
+				f.err = nil
 			}
-		})
-		time.Sleep(3 * time.Hour)
+		}
+		var published []Scores
+		go New(f).Run(ctx, func(s Scores) { published = append(published, s) })
+		time.Sleep(510 * time.Minute) // until 3:30 AM
 		cancel()
 		synctest.Wait() // fails the test if Run doesn't stop
 
-		want := []time.Duration{
-			0,
-			30 * time.Minute, // tip-off
-			31 * time.Minute,
-			32 * time.Minute, // final
-			92 * time.Minute, // an hour later, the first failure
-			93 * time.Minute,
-			95 * time.Minute,
-			99 * time.Minute,
-			107 * time.Minute,
-			122 * time.Minute,
-			137 * time.Minute,
-			152 * time.Minute,
-			167 * time.Minute,
+		want := []request{
+			{0, today}, {0, yesterday}, {0, tomorrow},
+			{30 * time.Minute, today}, // tip-off
+			{31 * time.Minute, today},
+			{32 * time.Minute, today}, // final
+			{92 * time.Minute, today}, // an hour later, the first failure
+			{93 * time.Minute, today},
+			{95 * time.Minute, today},
+			{99 * time.Minute, today},
+			{107 * time.Minute, today},
+			{122 * time.Minute, today}, // working again
+			{182 * time.Minute, today},
+			{242 * time.Minute, today},
+			{302 * time.Minute, today},
+			{360 * time.Minute, tomorrow}, // 6 hours after the first
+			{362 * time.Minute, today},
+			{422 * time.Minute, today},
+			{480 * time.Minute, tomorrow}, // 3 AM: it's today now
+			{480 * time.Minute, "2000-01-02"},
 		}
 		if !slices.Equal(got, want) {
-			t.Errorf("refreshed at %v\nwant %v", got, want)
+			t.Errorf("requests:\n got %v\nwant %v", got, want)
+		}
+
+		// It publishes at the start and as the day changes, then after each
+		// request.
+		if len(published) != len(want)+2 {
+			t.Fatalf("published %d times for %d requests", len(published), len(want))
+		}
+		if s := published[0]; !s.Today.Loading() || !s.Yesterday.Loading() || !s.Tomorrow.Loading() {
+			t.Errorf("first: got %+v", s)
+		}
+		if s := published[1]; !s.Today.Known || !s.Yesterday.Loading() || !s.Tomorrow.Loading() {
+			t.Errorf("after the first request: got %+v", s)
 		}
 	})
 }
@@ -271,7 +410,11 @@ func TestRunStopsDuringARequest(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan bool)
 		go func() {
-			New(slow{}).Run(ctx, func(Scores) { t.Error("published") })
+			New(slow{}).Run(ctx, func(s Scores) {
+				if !s.Today.Loading() {
+					t.Error("published the result")
+				}
+			})
 			close(done)
 		}()
 		time.Sleep(time.Second)

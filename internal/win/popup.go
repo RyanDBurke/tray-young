@@ -10,6 +10,7 @@ import (
 var (
 	procGetMonitorInfoW        = user32.NewProc("GetMonitorInfoW")
 	procInvalidateRect         = user32.NewProc("InvalidateRect")
+	procLoadCursorW            = user32.NewProc("LoadCursorW")
 	procMonitorFromRect        = user32.NewProc("MonitorFromRect")
 	procSetWindowPos           = user32.NewProc("SetWindowPos")
 	procUpdateWindow           = user32.NewProc("UpdateWindow")
@@ -33,7 +34,8 @@ const (
 
 	hwndTopmost             = ^uintptr(0) // the handle value -1
 	monitorDefaultToNearest = 2
-	dwmCornerRoundSmall     = 3 // DWMWCP_ROUNDSMALL
+	dwmCornerRoundSmall     = 3     // DWMWCP_ROUNDSMALL
+	idcArrow                = 32512 // IDC_ARROW, the usual mouse pointer
 )
 
 // NOTIFYICONIDENTIFIER says which tray icon is meant.
@@ -87,10 +89,14 @@ func rectangle(r windows.Rect) image.Rectangle {
 // of other windows and never takes the focus. wndProc gets its messages, as
 // made by windows.NewCallback.
 func CreatePopupWindow(className *uint16, instance windows.Handle, wndProc uintptr) (windows.HWND, error) {
+	// Without a pointer of its own, the popup would keep whichever one was there,
+	// such as the loading one. If this fails, it does.
+	arrow, _, _ := procLoadCursorW.Call(0, idcArrow)
 	if err := RegisterClassEx(&WNDCLASSEXW{
 		Style:     csDropShadow,
 		WndProc:   wndProc,
 		Instance:  instance,
+		Cursor:    windows.Handle(arrow),
 		ClassName: className,
 	}); err != nil {
 		return 0, err
