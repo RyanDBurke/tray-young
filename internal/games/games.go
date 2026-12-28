@@ -41,3 +41,16 @@ type Game struct {
 	Clock    string // time left in the period, such as "4:44" or "32.1"
 	Halftime bool
 }
+
+// TipoffText returns the tip-off time as the user reads it, in their time zone
+// and their 12 or 24-hour format: "7:30 PM", "19:30", or "TBD".
+func (g Game) TipoffText(zone *time.Location, hour24 bool) string {
+	switch {
+	case g.TipoffTBD:
+		return "TBD"
+	case hour24:
+		return g.Tipoff.In(zone).Format("15:04")
+	default:
+		return g.Tipoff.In(zone).Format("3:04 PM")
+	}
+}
