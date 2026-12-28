@@ -31,8 +31,15 @@ type Client struct {
 
 // NewClient returns a Client for the real feed.
 func NewClient() *Client {
+	// Connect again for each request. A connection can die without a word while
+	// the computer sleeps, and over HTTP/2 Go can keep trying to use it, so
+	// every refresh would time out.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DisableKeepAlives = true
+
 	return &Client{url: scoreboardURL, http: &http.Client{
-		Timeout: timeout,
+		Timeout:   timeout,
+		Transport: transport,
 		// Don't follow redirects, so the app only ever contacts ESPN's
 		// scoreboard. A redirect then fails like any other bad status.
 		CheckRedirect: func(*http.Request, []*http.Request) error {

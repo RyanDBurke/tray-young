@@ -30,3 +30,12 @@ func TestTipoffText(t *testing.T) {
 		})
 	}
 }
+
+func TestOver(t *testing.T) {
+	want := map[State]bool{Upcoming: false, Live: false, Final: true, Postponed: true, Canceled: true}
+	for state, want := range want {
+		if got := (Game{State: state}).Over(); got != want {
+			t.Errorf("state %d: got %v, want %v", state, got, want)
+		}
+	}
+}

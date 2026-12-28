@@ -83,3 +83,23 @@ func TestShowLastNight(t *testing.T) {
 		})
 	}
 }
+
+func TestNextDay(t *testing.T) {
+	tests := []struct{ name, now, want string }{
+		{"evening", "2026-12-27T19:30:00-05:00", "2026-12-28T03:00:00-05:00"},
+		{"after midnight", "2026-12-28T00:30:00-05:00", "2026-12-28T03:00:00-05:00"},
+		{"just before 3 AM", "2026-12-28T02:59:59-05:00", "2026-12-28T03:00:00-05:00"},
+		{"3 AM", "2026-12-28T03:00:00-05:00", "2026-12-29T03:00:00-05:00"},
+		{"last of the year", "2026-12-31T12:00:00-05:00", "2027-01-01T03:00:00-05:00"},
+		{"the clocks go forward tonight", "2027-03-13T22:00:00-05:00", "2027-03-14T03:00:00-04:00"},
+		{"the clocks go back tonight", "2027-11-06T22:00:00-04:00", "2027-11-07T03:00:00-05:00"},
+		{"Tokyo", "2026-12-28T12:00:00+09:00", "2026-12-28T17:00:00+09:00"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := NextDay(utc(tt.now)); !got.Equal(utc(tt.want)) {
+				t.Errorf("got %v, want %s", got, tt.want)
+			}
+		})
+	}
+}

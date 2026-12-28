@@ -33,20 +33,19 @@ func Day(now time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, eastern)
 }
 
+// NextDay returns when Day next changes, always after now.
+func NextDay(now time.Time) time.Time {
+	y, m, d := Day(now).Date()
+	return time.Date(y, m, d+1, dayStart, 0, 0, 0, eastern)
+}
+
 // ShowLastNight reports whether to still show last night's games, given
 // today's. They stay until today's first tip-off, or until the day changes if
 // there are no games today.
 func ShowLastNight(today []Game, now time.Time) bool {
 	for _, g := range today {
-		switch g.State {
-		case Live, Final:
+		if g.Started(now) {
 			return false
-		case Upcoming:
-			// The feed can take a few minutes to mark a game as live, so go
-			// by the time too.
-			if !g.TipoffTBD && !now.Before(g.Tipoff) {
-				return false
-			}
 		}
 	}
 	return true
