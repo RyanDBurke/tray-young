@@ -13,6 +13,10 @@
 
 <h3 align="center">NBA scores and tip-off times, right from your Windows tray.</h3>
 
+<p align="center">
+  <img src="docs/showcase.gif" width="800" alt="A right-click on the basketball in the Windows tray opens a menu of all 30 teams, where the Dallas Mavericks are picked and get a star. Then the popup shows today's games, with the Mavericks' live game on top and the other scores below it. A click on Tomorrow shows the next day's tip-off times. It ends with the basketball, the name Tray Young and the tagline.">
+</p>
+
 ## Table of contents
 
 - [What it does](#what-it-does)
@@ -24,10 +28,6 @@
 ---
 
 ## What it does
-
-<p align="center">
-  <img src="docs/popup.png" width="372" alt="The popup, with a tile for each of the day's games. The Lakers' live game is first, with a star. Below it are the other live games, with the score and clock, and then the finals. At the bottom are buttons for yesterday, today and tomorrow, and a gear.">
-</p>
 
 - **Hover** over the basketball to see today's games, with scores or tip-off times in your time zone. Yesterday's and tomorrow's are a click away.
 - **Click the gear** to pick up to three teams. Their games come first, with a star.
