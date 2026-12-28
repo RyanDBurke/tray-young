@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-    Checks, tests and builds Tray Young into dist\tray-young.exe.
+    Checks, tests and builds Tray Young for x64 and ARM64.
 
 .DESCRIPTION
-    Runs the same checks as CI (.github/workflows/ci.yml), then builds. It
-    doesn't install or start anything.
+    Runs the same checks as CI (.github/workflows/ci.yml), then builds
+    dist\x64\tray-young.exe and dist\arm64\tray-young.exe. It doesn't install
+    or start anything.
 
 .EXAMPLE
     .\build.ps1
@@ -25,10 +26,11 @@ function Invoke-Go {
     if ($LASTEXITCODE -ne 0) { throw "go $($args -join ' ') failed" }
 }
 
-$oldCgo = $env:CGO_ENABLED
+$oldCgo, $oldArch = $env:CGO_ENABLED, $env:GOARCH
 Push-Location $PSScriptRoot
 try {
     $env:CGO_ENABLED = '0'
+    $env:GOARCH = $null # check and test for this PC's processor
 
     Write-Host 'Checking formatting, vet, staticcheck and tests...'
     $unformatted = & (Join-Path (Split-Path $go) 'gofmt.exe') -l .
@@ -39,10 +41,14 @@ try {
     Invoke-Go test ./...
 
     Write-Host 'Building...'
-    Invoke-Go build -trimpath -ldflags '-s -w -H=windowsgui' -o dist\tray-young.exe ./cmd/tray-young
-    Write-Host "Built: $(Join-Path $PSScriptRoot 'dist\tray-young.exe')"
+    foreach ($arch in 'x64', 'arm64') {
+        $env:GOARCH = @{ x64 = 'amd64'; arm64 = 'arm64' }[$arch]
+        $exe = "dist\$arch\tray-young.exe"
+        Invoke-Go build -trimpath -ldflags '-s -w -H=windowsgui' -o $exe ./cmd/tray-young
+        Write-Host "Built: $(Join-Path $PSScriptRoot $exe)"
+    }
 }
 finally {
-    $env:CGO_ENABLED = $oldCgo
+    $env:CGO_ENABLED, $env:GOARCH = $oldCgo, $oldArch
     Pop-Location
 }

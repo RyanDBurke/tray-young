@@ -21,7 +21,7 @@ You need Windows and [Go](https://go.dev/dl/) (the version in `go.mod`). From th
 .\build.ps1
 ```
 
-This checks and tests the code, then builds `dist\tray-young.exe`. If Windows blocks the script, run `powershell -ExecutionPolicy Bypass -File .\build.ps1`.
+This checks and tests the code, then builds `dist\x64\tray-young.exe` and `dist\arm64\tray-young.exe`. Use the one for your PC's processor. If Windows blocks the script, run `powershell -ExecutionPolicy Bypass -File .\build.ps1`.
 
 The design and conventions are in [`docs/architecture.md`](docs/architecture.md).
 
