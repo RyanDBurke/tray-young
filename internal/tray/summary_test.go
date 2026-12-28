@@ -26,31 +26,27 @@ func TestSummary(t *testing.T) {
 	tests := []struct {
 		name   string
 		scores refresh.Scores
-		on     bool
 		want   string
 	}{
-		{"a busy night", refresh.Scores{Today: known(up, live, final, up, live)}, true, "2 live, 1 final, 2 later"},
-		{"all later", refresh.Scores{Today: known(up, up)}, false, "2 later"},
-		{"all final", refresh.Scores{Today: known(final)}, false, "1 final"},
-		{"called off", refresh.Scores{Today: known(up, games.Postponed, games.Canceled)}, false, "1 later, 1 postponed, 1 canceled"},
-		{"no games", refresh.Scores{Today: known()}, false, "No games today"},
-		{"last night's are over", refresh.Scores{Today: known(up), Yesterday: known(final)}, false, "1 later"},
-		{"last night's still going", refresh.Scores{Today: known(up), Yesterday: known(live, final)}, true, "1 live from last night, 1 later"},
-		{"last night's still going, none today", refresh.Scores{Today: known(), Yesterday: known(live)}, true, "1 live from last night, no games today"},
-		{"last night's never finished, today's have started", refresh.Scores{Today: known(final), Yesterday: known(live)}, false, "1 final"},
-		{"out of date", refresh.Scores{Today: refresh.Day{Known: true, Games: list(live), Err: offline, Updated: now}}, true, "1 live (as of 8:00 PM)"},
-		{"only yesterday's failed", refresh.Scores{Today: known(up), Yesterday: refresh.Day{Err: offline}}, false, "1 later"},
-		{"loading", refresh.Scores{}, false, "Getting today's games…"},
-		{"never worked", refresh.Scores{Today: refresh.Day{Err: offline}}, false, "Can't get today's games"},
+		{"a busy night", refresh.Scores{Today: known(up, live, final, up, live)}, "2 live, 1 final, 2 later"},
+		{"all later", refresh.Scores{Today: known(up, up)}, "2 later"},
+		{"all final", refresh.Scores{Today: known(final)}, "1 final"},
+		{"called off", refresh.Scores{Today: known(up, games.Postponed, games.Canceled)}, "1 later, 1 postponed, 1 canceled"},
+		{"no games", refresh.Scores{Today: known()}, "No games today"},
+		{"last night's are over", refresh.Scores{Today: known(up), Yesterday: known(final)}, "1 later"},
+		{"last night's still going", refresh.Scores{Today: known(up), Yesterday: known(live, final)}, "1 live from last night, 1 later"},
+		{"last night's still going, none today", refresh.Scores{Today: known(), Yesterday: known(live)}, "1 live from last night, no games today"},
+		{"last night's never finished, today's have started", refresh.Scores{Today: known(final), Yesterday: known(live)}, "1 final"},
+		{"out of date", refresh.Scores{Today: refresh.Day{Known: true, Games: list(live), Err: offline, Updated: now}}, "1 live (as of 8:00 PM)"},
+		{"only yesterday's failed", refresh.Scores{Today: known(up), Yesterday: refresh.Day{Err: offline}}, "1 later"},
+		{"loading", refresh.Scores{}, "Getting today's games…"},
+		{"never worked", refresh.Scores{Today: refresh.Day{Err: offline}}, "Can't get today's games"},
 	}
 	clock := func(t time.Time) string { return games.ClockText(t, time.UTC, false) }
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := summary(tt.scores, now, clock, nil); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
-			}
-			if got := gamesOn(tt.scores, now); got != tt.on {
-				t.Errorf("games on: got %v, want %v", got, tt.on)
 			}
 		})
 	}

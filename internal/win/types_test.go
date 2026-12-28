@@ -26,7 +26,6 @@ func TestStructSizes(t *testing.T) {
 		{"NOTIFYICONIDENTIFIER", unsafe.Sizeof(NOTIFYICONIDENTIFIER{}), 40},
 		{"MONITORINFO", unsafe.Sizeof(MONITORINFO{}), 40},
 		{"LOGFONTW", unsafe.Sizeof(LOGFONTW{}), 92},
-		{"NONCLIENTMETRICSW", unsafe.Sizeof(NONCLIENTMETRICSW{}), 504},
 		{"PAINTSTRUCT", unsafe.Sizeof(PAINTSTRUCT{}), 72},
 	}
 	for _, tt := range tests {
@@ -64,26 +63,54 @@ func TestCreateIcon(t *testing.T) {
 	DestroyIcon(icon)
 }
 
-func TestMenuFont(t *testing.T) {
-	height := func(dpi int) int {
-		font, err := MenuFont(dpi)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer font.Delete()
-		var one, two, none image.Point
-		if err := font.Measure(func(c Canvas) {
-			one, two, none = c.TextSize("Q3"), c.TextSize("Q3 4:44"), c.TextSize("a\x00b")
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if one.X <= 0 || two.X <= one.X || none != (image.Point{}) {
-			t.Errorf("at %d DPI: sizes %v, %v and %v", dpi, one, two, none)
-		}
-		return one.Y
+func TestShape(t *testing.T) {
+	mask := image.NewAlpha(image.Rect(0, 0, 2, 2))
+	mask.Pix = []uint8{255, 0, 255, 51}
+	red := color.NRGBA{R: 200, A: 255}
+	var got []byte
+	draw := func(c Canvas) {
+		c.Fill(color.NRGBA{R: 100, G: 100, B: 100, A: 255})
+		c.Shape(image.Pt(0, 0), mask, red)
+		c.Shape(image.Pt(2, -1), mask, red) // partly outside, which is left out
 	}
-	if normal, double := height(96), height(192); double < normal*3/2 {
-		t.Errorf("text is %d high at 100%% and %d at 200%%", normal, double)
+	if err := drawPicture(image.Pt(3, 2), draw, func(c Canvas) { got = slices.Clone(c.pixels) }); err != nil {
+		t.Fatal(err)
+	}
+	gray, full, part := []byte{100, 100, 100, 255}, []byte{0, 0, 200}, []byte{80, 80, 120}
+	for i, want := range [][]byte{full, gray, full, full, part, gray} {
+		if pixel := got[i*4:][:len(want)]; !slices.Equal(pixel, want) {
+			t.Errorf("pixel %d: got %v, want %v", i, pixel, want)
+		}
+	}
+}
+
+func TestText(t *testing.T) {
+	font, err := NewFont("Segoe UI", 400, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer font.Delete()
+	var got []byte
+	if err := drawPicture(image.Pt(60, 30), func(c Canvas) {
+		c.Fill(color.NRGBA{A: 255})
+		c.Text(font, image.Pt(0, 0), "Q3", color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+		short, long, none := c.TextSize(font, "Q3"), c.TextSize(font, "Q3 4:44"), c.TextSize(font, "a\x00b")
+		if short.X <= 0 || long.X <= short.X || none != (image.Point{}) {
+			t.Errorf("sizes %v, %v and %v", short, long, none)
+		}
+	}, func(c Canvas) { procGdiFlush.Call(); got = slices.Clone(c.pixels) }); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, 255) || slices.Max(got[:3]) != 0 {
+		t.Error("the text isn't there")
+	}
+}
+
+func TestAddFont(t *testing.T) {
+	for _, file := range [][]byte{nil, []byte("not a font")} {
+		if AddFont(file) == nil {
+			t.Errorf("no error for %q", file)
+		}
 	}
 }
 

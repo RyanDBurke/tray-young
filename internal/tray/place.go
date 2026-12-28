@@ -1,43 +1,37 @@
 package tray
 
-import (
-	"image"
-
-	"github.com/RyanDBurke/tray-young/internal/games"
-)
+import "image"
 
 // Sizes in the popup at 100% scaling, in pixels.
 const (
-	edgePad       = 8  // above and below everything
-	sidePad       = 14 // left and right of the rows
-	rowSpace      = 8  // added to the text's height
-	rowSpaceTight = 4  // the same, when there isn't room for a full day otherwise
-	scoreGap      = 10 // between a team and its score
-	columnGap     = 22 // between the teams, and before the status
-	screenGap     = 8  // from the taskbar, the icon and the screen's sides
-	chipPad       = 4  // left and right of a team, on its color
-	chipLine      = 1  // around a team's color
-	ringPad       = 6  // from the popup's sides to the ring around the user's teams
-	ringLine      = 2
-	daysGap       = 6 // between the rows and the day selector
-	dayPad        = 6 // left and right of a day's name in it
+	popupWidth    = 372
+	pad           = 8 // around everything, and between the message, the games and the days
+	messageHeight = 16
+	messagePad    = 8 // left of the message
+	tileHeight    = 46
+	tileGap       = 4
+	daysHeight    = 32
+	daysPad       = 2 // around the days and between them
+	screenGap     = 8 // from the taskbar, the icon and the screen's sides
 )
 
-// fullDay is how many rows the popup keeps room for: 15 games, the most that 30
-// teams can play, and two lines about what's wrong.
-const fullDay = 15 + 2
+const (
+	// fullRows is how many rows of tiles the popup keeps room for: 15 games, the
+	// most that 30 teams can play, are 8 rows even if the first is one game.
+	fullRows = 8
+	// leastRows is how many it has on the smallest screen. When there are no
+	// games, the text saying so takes as much room.
+	leastRows = 2
+)
 
 // layout is where everything in the popup goes.
 type layout struct {
-	size       image.Point
-	left       [columns]int // where each column starts
-	width      [columns]int
-	sidePad    int
-	top        int // of the first row
-	rowHeight  int
-	textHeight int
-	dpi        int
-	days       [dayCount]image.Rectangle // the day selector
+	size    image.Point
+	message image.Rectangle
+	empty   image.Rectangle // for the text that's there instead of games
+	tiles   []image.Rectangle
+	picker  image.Rectangle           // the day selector
+	days    [dayCount]image.Rectangle // in it
 }
 
 // scale turns a size at 100% scaling, which is 96 DPI, into pixels.
@@ -45,82 +39,97 @@ func scale(size, dpi int) int {
 	return size * dpi / 96
 }
 
-// daysHeight is how high the day selector is.
-func daysHeight(textHeight, dpi int) int {
-	return textHeight + scale(rowSpace, dpi)
+// rowsHeight is how high some rows of tiles are.
+func rowsHeight(rows, dpi int) int {
+	return rows*scale(tileHeight, dpi) + (rows-1)*scale(tileGap, dpi)
 }
 
-// roomForRows is how many rows to keep room for in a popup of some height at
-// most, and whether they have to be closer together than usual. That's the same
-// for every day, so the popup looks the same.
-func roomForRows(height, textHeight, dpi int) (most int, tight bool) {
-	height -= 2*scale(edgePad, dpi) + scale(daysGap, dpi) + daysHeight(textHeight, dpi)
-	if height >= fullDay*(textHeight+scale(rowSpace, dpi)) {
-		return fullDay, false
-	}
-	return max(1, min(fullDay, height/(textHeight+scale(rowSpaceTight, dpi)))), true
+// roomSize is how big the popup is with some rows of tiles and a message.
+func roomSize(rows, dpi int) image.Point {
+	return image.Pt(scale(popupWidth, dpi),
+		4*scale(pad, dpi)+scale(messageHeight, dpi)+rowsHeight(rows, dpi)+scale(daysHeight, dpi))
 }
 
-// layOut works out the popup's columns and width. all is the rows of every day,
-// so that they're the same whichever one is shown. textWidth is how wide some
-// text is. withRows does the rest.
-func layOut(all []row, tight bool, textHeight, dpi int, textWidth func(string) int) layout {
-	l := layout{sidePad: scale(sidePad, dpi), textHeight: textHeight, dpi: dpi}
-	l.rowHeight = textHeight + scale(rowSpace, dpi)
-	if tight {
-		l.rowHeight = textHeight + scale(rowSpaceTight, dpi)
+// roomForRows is how many rows of tiles to keep room for in a popup of some
+// height at most. There's always room for a message too, so that the games don't
+// change when one appears.
+func roomForRows(height, dpi int) int {
+	rows := fullRows
+	for rows > leastRows && roomSize(rows, dpi).Y > height {
+		rows--
 	}
-
-	widest := 0
-	for _, name := range dayNames {
-		widest = max(widest, int(dayCount)*(textWidth(name)+2*scale(dayPad, dpi)))
-	}
-	// The usual widest texts always have room, so that the popup doesn't change
-	// size whenever a clock or a score does.
-	for _, t := range games.Teams {
-		l.width[colAway] = max(l.width[colAway], textWidth(t.Abbr))
-	}
-	l.width[colAwayScore], l.width[colHomeScore] = textWidth("100"), textWidth("100")
-	for _, status := range []string{"Halftime", "Postponed", "Final/2OT"} {
-		l.width[colStatus] = max(l.width[colStatus], textWidth(status))
-	}
-	for _, r := range all {
-		if r.text != "" {
-			widest = max(widest, textWidth(r.text))
-			continue
-		}
-		for col, text := range r.cells {
-			l.width[col] = max(l.width[col], textWidth(text))
-		}
-	}
-	team := max(l.width[colAway], l.width[colHome]) + 2*scale(chipPad, dpi)
-	l.width[colAway], l.width[colHome] = team, team
-	x := 0
-	for col, gap := range [columns]int{colAwayScore: scoreGap, colHome: columnGap, colHomeScore: scoreGap, colStatus: columnGap} {
-		x += scale(gap, dpi)
-		l.left[col] = l.sidePad + x
-		x += l.width[col]
-	}
-	l.size.X = max(widest, x) + 2*l.sidePad
-	return l
+	return rows
 }
 
-// withRows returns the layout for a number of rows, with the day selector above
-// or below them.
-func (l layout) withRows(n int, daysOnTop bool) layout {
-	pad, gap, height := scale(edgePad, l.dpi), scale(daysGap, l.dpi), daysHeight(l.textHeight, l.dpi)
-	rows := n * l.rowHeight
-	l.size.Y = 2*pad + rows + gap + height
-	l.top = pad
-	daysTop := pad + rows + gap
+// layOut works out where everything goes, with the day selector above or below
+// the rest.
+func layOut(v view, daysOnTop bool, dpi int) layout {
+	width, gap := scale(popupWidth, dpi), scale(pad, dpi)
+	left, right := gap, width-gap
+	var l layout
+	y := gap
+	// next returns the next part of the popup, from the top down.
+	next := func(height int) image.Rectangle {
+		box := image.Rect(left, y, right, y+height)
+		y += height + gap
+		return box
+	}
+
 	if daysOnTop {
-		l.top, daysTop = pad+height+gap, pad
+		l.picker = next(scale(daysHeight, dpi))
 	}
-	inside := l.size.X - 2*l.sidePad
+	if v.message != "" {
+		l.message = next(scale(messageHeight, dpi))
+	}
+	if len(v.tiles) == 0 {
+		l.empty = next(rowsHeight(leastRows, dpi))
+	} else {
+		l.tiles = layOutTiles(v.tiles, next, dpi)
+	}
+	if !daysOnTop {
+		l.picker = next(scale(daysHeight, dpi))
+	}
+	l.size = image.Pt(width, y) // y includes the space below the last part
+
+	inside, between := l.picker.Inset(scale(daysPad, dpi)), scale(daysPad, dpi)
 	for i := range l.days {
-		l.days[i] = image.Rect(l.sidePad+inside*i/len(l.days), daysTop, l.sidePad+inside*(i+1)/len(l.days), daysTop+height)
+		l.days[i] = column(inside, i, len(l.days), between)
 	}
 	return l
+}
+
+// layOutTiles puts the tiles in two columns, except for one that takes a whole
+// row.
+func layOutTiles(tiles []tile, next func(height int) image.Rectangle, dpi int) []image.Rectangle {
+	places := len(tiles)
+	wide := oneWide(tiles)
+	if wide {
+		places++
+	}
+	rows := (places + 1) / 2
+	all := next(rowsHeight(rows, dpi))
+	height, gap := scale(tileHeight, dpi), scale(tileGap, dpi)
+
+	var boxes []image.Rectangle
+	for at := range places {
+		row := all
+		row.Min.Y += at / 2 * (height + gap)
+		row.Max.Y = row.Min.Y + height
+		switch {
+		case wide && at == 0:
+			boxes = append(boxes, row)
+		case wide && at == 1: // taken by the first
+		default:
+			boxes = append(boxes, column(row, at%2, 2, gap))
+		}
+	}
+	return boxes
+}
+
+// column returns one of count equal columns of a box, with a gap between them.
+func column(box image.Rectangle, i, count, gap int) image.Rectangle {
+	width := box.Dx() + gap
+	return image.Rect(box.Min.X+width*i/count, box.Min.Y, box.Min.X+width*(i+1)/count-gap, box.Max.Y)
 }
 
 // dayAt returns which day of the selector is at a point in the popup.

@@ -5,7 +5,7 @@ import "image/color"
 // TeamInfo is a team the user can pick, and how to show it.
 type TeamInfo struct {
 	Team
-	Color     color.RGBA
+	Color     color.NRGBA
 	BlackText bool // text on Color is black, not white, so that it can be read
 }
 
@@ -56,6 +56,6 @@ func FindTeam(abbr string) (TeamInfo, bool) {
 	return TeamInfo{}, false
 }
 
-func rgb(c uint32) color.RGBA {
-	return color.RGBA{R: uint8(c >> 16), G: uint8(c >> 8), B: uint8(c), A: 0xFF}
+func rgb(c uint32) color.NRGBA {
+	return color.NRGBA{R: uint8(c >> 16), G: uint8(c >> 8), B: uint8(c), A: 0xFF}
 }

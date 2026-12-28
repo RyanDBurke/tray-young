@@ -10,28 +10,26 @@ import (
 )
 
 var (
-	procBitBlt                 = gdi32.NewProc("BitBlt")
-	procCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
-	procCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
-	procCreateFontIndirectW    = gdi32.NewProc("CreateFontIndirectW")
-	procDeleteDC               = gdi32.NewProc("DeleteDC")
-	procExtTextOutW            = gdi32.NewProc("ExtTextOutW")
-	procGetTextExtentPoint32W  = gdi32.NewProc("GetTextExtentPoint32W")
-	procSelectObject           = gdi32.NewProc("SelectObject")
-	procSetBkColor             = gdi32.NewProc("SetBkColor")
-	procSetBkMode              = gdi32.NewProc("SetBkMode")
-	procSetTextColor           = gdi32.NewProc("SetTextColor")
+	procAddFontMemResourceEx  = gdi32.NewProc("AddFontMemResourceEx")
+	procBitBlt                = gdi32.NewProc("BitBlt")
+	procCreateCompatibleDC    = gdi32.NewProc("CreateCompatibleDC")
+	procCreateFontIndirectW   = gdi32.NewProc("CreateFontIndirectW")
+	procDeleteDC              = gdi32.NewProc("DeleteDC")
+	procExtTextOutW           = gdi32.NewProc("ExtTextOutW")
+	procGdiFlush              = gdi32.NewProc("GdiFlush")
+	procGetTextExtentPoint32W = gdi32.NewProc("GetTextExtentPoint32W")
+	procSelectObject          = gdi32.NewProc("SelectObject")
+	procSetBkMode             = gdi32.NewProc("SetBkMode")
+	procSetTextColor          = gdi32.NewProc("SetTextColor")
 
-	procBeginPaint                 = user32.NewProc("BeginPaint")
-	procEndPaint                   = user32.NewProc("EndPaint")
-	procSystemParametersInfoForDpi = user32.NewProc("SystemParametersInfoForDpi")
+	procBeginPaint = user32.NewProc("BeginPaint")
+	procEndPaint   = user32.NewProc("EndPaint")
 )
 
 const (
-	spiGetNonClientMetrics = 0x0029
-	bkTransparent          = 1 // text is drawn over what's there
-	etoOpaque              = 2 // ExtTextOut fills the box
-	srcCopy                = 0x00CC0020
+	bkTransparent  = 1 // text is drawn over what's there
+	defaultCharSet = 1 // DEFAULT_CHARSET, any the font has
+	srcCopy        = 0x00CC0020
 )
 
 // LOGFONTW describes a font.
@@ -40,22 +38,6 @@ type LOGFONTW struct {
 	Italic, Underline, StrikeOut, CharSet                uint8
 	OutPrecision, ClipPrecision, Quality, PitchAndFamily uint8
 	FaceName                                             [32]uint16
-}
-
-// NONCLIENTMETRICSW has the fonts and sizes Windows uses around windows.
-type NONCLIENTMETRICSW struct {
-	CbSize                          uint32
-	BorderWidth                     int32
-	ScrollWidth, ScrollHeight       int32
-	CaptionWidth, CaptionHeight     int32
-	CaptionFont                     LOGFONTW
-	SmCaptionWidth, SmCaptionHeight int32
-	SmCaptionFont                   LOGFONTW
-	MenuWidth, MenuHeight           int32
-	MenuFont                        LOGFONTW
-	StatusFont                      LOGFONTW
-	MessageFont                     LOGFONTW
-	PaddedBorderWidth               int32
 }
 
 // PAINTSTRUCT is what BeginPaint says about the drawing to do.
@@ -68,21 +50,35 @@ type PAINTSTRUCT struct {
 	RgbReserved [32]byte
 }
 
+// AddFont makes a font from a font file's contents, for this program only. It
+// stays until the program ends.
+func AddFont(file []byte) error {
+	if len(file) == 0 {
+		return errors.New("AddFont: an empty file")
+	}
+	var count uint32
+	r, _, err := procAddFontMemResourceEx.Call(uintptr(unsafe.Pointer(&file[0])), uintptr(len(file)), 0,
+		uintptr(unsafe.Pointer(&count)))
+	if r == 0 {
+		return callErr("AddFontMemResourceEx", err)
+	}
+	return nil
+}
+
 // Font is a font at one size. Free it with Delete.
 type Font struct {
 	handle windows.Handle
 }
 
-// MenuFont makes the font of Windows' menus, in the size for a scaling.
-func MenuFont(dpi int) (Font, error) {
-	var m NONCLIENTMETRICSW
-	m.CbSize = uint32(unsafe.Sizeof(m))
-	ok, _, err := procSystemParametersInfoForDpi.Call(spiGetNonClientMetrics, uintptr(m.CbSize),
-		uintptr(unsafe.Pointer(&m)), 0, uintptr(dpi))
-	if ok == 0 {
-		return Font{}, callErr("SystemParametersInfoForDpi", err)
-	}
-	f, _, err := procCreateFontIndirectW.Call(uintptr(unsafe.Pointer(&m.MenuFont)))
+// NewFont makes a font. name is what Windows calls it, weight is 400 for regular
+// and 700 for bold, and size is in pixels, as in CSS. If there's no such font,
+// Windows uses another one without a word.
+func NewFont(name string, weight, size int) (Font, error) {
+	// A negative height is the letters' size. A positive one would be the
+	// line's.
+	lf := LOGFONTW{Height: -int32(size), Weight: int32(weight), CharSet: defaultCharSet}
+	copy(lf.FaceName[:len(lf.FaceName)-1], utf16(name))
+	f, _, err := procCreateFontIndirectW.Call(uintptr(unsafe.Pointer(&lf)))
 	if f == 0 {
 		return Font{}, callErr("CreateFontIndirectW", err)
 	}
@@ -94,28 +90,46 @@ func (f Font) Delete() {
 	procDeleteObject.Call(uintptr(f.handle))
 }
 
-// Canvas is a picture to draw on. Text is in the font it was made with.
+// Canvas is a picture to draw on.
 type Canvas struct {
-	dc windows.Handle
+	dc     windows.Handle
+	size   image.Point
+	pixels []byte // blue, green, red and an unused byte each, top row first
 }
 
 // Measure calls measure with a Canvas that's only for TextSize.
-func (f Font) Measure(measure func(Canvas)) error {
+func Measure(measure func(Canvas)) error {
 	dc, _, err := procCreateCompatibleDC.Call(0)
 	if dc == 0 {
 		return callErr("CreateCompatibleDC", err)
 	}
 	defer procDeleteDC.Call(dc)
-	old, _, _ := procSelectObject.Call(dc, uintptr(f.handle))
-	defer procSelectObject.Call(dc, old)
-	measure(Canvas{windows.Handle(dc)})
+	measure(Canvas{dc: windows.Handle(dc)})
 	return nil
+}
+
+// drawPicture calls draw with a Canvas of the given size, and then done, while
+// the picture still exists.
+func drawPicture(size image.Point, draw, done func(Canvas)) error {
+	bitmap, pixels, err := newBitmap(size.X, size.Y)
+	if err != nil {
+		return err
+	}
+	defer procDeleteObject.Call(uintptr(bitmap))
+	return Measure(func(c Canvas) {
+		old, _, _ := procSelectObject.Call(uintptr(c.dc), uintptr(bitmap))
+		defer procSelectObject.Call(uintptr(c.dc), old)
+		procSetBkMode.Call(uintptr(c.dc), bkTransparent)
+		c.size, c.pixels = size, pixels
+		draw(c)
+		done(c)
+	})
 }
 
 // Paint draws a window of the given size, in answer to WM_PAINT. The picture is
 // made out of sight and copied to the window in one step, so that a half-drawn
 // one never shows.
-func (f Font) Paint(hwnd windows.HWND, size image.Point, draw func(Canvas)) error {
+func Paint(hwnd windows.HWND, size image.Point, draw func(Canvas)) error {
 	var ps PAINTSTRUCT
 	// Even if the rest fails, this tells Windows that the message was handled.
 	// Otherwise it would send it again and again.
@@ -125,18 +139,8 @@ func (f Font) Paint(hwnd windows.HWND, size image.Point, draw func(Canvas)) erro
 	}
 	defer func() { procEndPaint.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&ps))) }()
 
-	bitmap, _, err := procCreateCompatibleBitmap.Call(screen, uintptr(size.X), uintptr(size.Y))
-	if bitmap == 0 {
-		return callErr("CreateCompatibleBitmap", err)
-	}
-	defer procDeleteObject.Call(bitmap)
-
 	var copyErr error
-	err = f.Measure(func(c Canvas) {
-		old, _, _ := procSelectObject.Call(uintptr(c.dc), bitmap)
-		defer procSelectObject.Call(uintptr(c.dc), old)
-		procSetBkMode.Call(uintptr(c.dc), bkTransparent)
-		draw(c)
+	err = drawPicture(size, draw, func(c Canvas) {
 		ok, _, err := procBitBlt.Call(screen, 0, 0, uintptr(size.X), uintptr(size.Y), uintptr(c.dc), 0, 0, srcCopy)
 		if ok == 0 {
 			copyErr = callErr("BitBlt", err)
@@ -145,12 +149,20 @@ func (f Font) Paint(hwnd windows.HWND, size image.Point, draw func(Canvas)) erro
 	return errors.Join(err, copyErr)
 }
 
+// use has the text functions use a font, until the function it returns is
+// called. A font in use can't be freed.
+func (c Canvas) use(f Font) (restore func()) {
+	old, _, _ := procSelectObject.Call(uintptr(c.dc), uintptr(f.handle))
+	return func() { procSelectObject.Call(uintptr(c.dc), old) }
+}
+
 // TextSize is how many pixels a line of text takes.
-func (c Canvas) TextSize(text string) image.Point {
+func (c Canvas) TextSize(f Font, text string) image.Point {
 	u := utf16(text)
 	if len(u) == 0 {
 		return image.Point{}
 	}
+	defer c.use(f)()
 	var size struct{ X, Y int32 }
 	procGetTextExtentPoint32W.Call(uintptr(c.dc), uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)),
 		uintptr(unsafe.Pointer(&size)))
@@ -158,22 +170,46 @@ func (c Canvas) TextSize(text string) image.Point {
 }
 
 // Text writes a line of text with its top left corner at a point.
-func (c Canvas) Text(at image.Point, text string, col color.RGBA) {
+func (c Canvas) Text(f Font, at image.Point, text string, col color.NRGBA) {
 	u := utf16(text)
 	if len(u) == 0 {
 		return
 	}
+	defer c.use(f)()
 	procSetTextColor.Call(uintptr(c.dc), colorRef(col))
 	procExtTextOutW.Call(uintptr(c.dc), uintptr(at.X), uintptr(at.Y), 0, 0,
 		uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)), 0)
 }
 
-// Fill fills a box with a color.
-func (c Canvas) Fill(box image.Rectangle, col color.RGBA) {
-	r := windows.Rect{Left: int32(box.Min.X), Top: int32(box.Min.Y), Right: int32(box.Max.X), Bottom: int32(box.Max.Y)}
-	procSetBkColor.Call(uintptr(c.dc), colorRef(col))
-	// Writing no text in an opaque box only fills it.
-	procExtTextOutW.Call(uintptr(c.dc), 0, 0, etoOpaque, uintptr(unsafe.Pointer(&r)), 0, 0, 0)
+// Fill gives the whole picture one color.
+func (c Canvas) Fill(col color.NRGBA) {
+	procGdiFlush.Call()
+	for i := 0; i < len(c.pixels); i += 4 {
+		copy(c.pixels[i:], []byte{col.B, col.G, col.R, 0xFF})
+	}
+}
+
+// Shape colors the picture through a mask, whose top left corner goes at a point.
+// Where the mask or the color is partly transparent, what's below shows through.
+// Windows can't draw smooth edges like that without another library.
+func (c Canvas) Shape(at image.Point, mask *image.Alpha, col color.NRGBA) {
+	// Windows may still have text to write. It would end up on top.
+	procGdiFlush.Call()
+	paint := [3]int{int(col.B), int(col.G), int(col.R)}
+	box := mask.Rect.Sub(mask.Rect.Min).Add(at).Intersect(image.Rectangle{Max: c.size})
+	from := mask.Rect.Min.Sub(at)
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		for x := box.Min.X; x < box.Max.X; x++ {
+			alpha := int(mask.AlphaAt(x+from.X, y+from.Y).A) * int(col.A) / 255
+			if alpha == 0 {
+				continue
+			}
+			pixel := c.pixels[(y*c.size.X+x)*4:]
+			for i, p := range paint {
+				pixel[i] = uint8((int(pixel[i])*(255-alpha) + p*alpha + 127) / 255)
+			}
+		}
+	}
 }
 
 // utf16 is text the way Windows takes it along with its length, so without a
@@ -187,6 +223,6 @@ func utf16(text string) []uint16 {
 }
 
 // colorRef is a color as a COLORREF: blue, green and red, from the high byte.
-func colorRef(c color.RGBA) uintptr {
+func colorRef(c color.NRGBA) uintptr {
 	return uintptr(c.B)<<16 | uintptr(c.G)<<8 | uintptr(c.R)
 }

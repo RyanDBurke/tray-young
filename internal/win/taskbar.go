@@ -57,29 +57,15 @@ func TrayIconSize() int {
 	return int(size)
 }
 
-// LightTaskbar reports whether the taskbar is light. That's Windows' own light
-// or dark setting, which is separate from the one for apps.
-func LightTaskbar() bool {
-	return lightTheme("SystemUsesLightTheme", false)
-}
-
-// LightApps reports whether programs are light, which menus follow.
+// LightApps reports whether programs are light, which menus follow. That's
+// separate from the taskbar's own light or dark setting.
 func LightApps() bool {
-	return lightTheme("AppsUseLightTheme", true)
-}
-
-// lightTheme reads one of the light or dark settings. If it isn't set, it's
-// unset, which is what Windows then uses.
-func lightTheme(name string, unset bool) bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER,
 		`Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE)
 	if err != nil {
-		return unset
+		return true // as Windows has it when it isn't set
 	}
 	defer k.Close()
-	light, _, err := k.GetIntegerValue(name)
-	if err != nil {
-		return unset
-	}
-	return light != 0
+	light, _, err := k.GetIntegerValue("AppsUseLightTheme")
+	return err != nil || light != 0
 }

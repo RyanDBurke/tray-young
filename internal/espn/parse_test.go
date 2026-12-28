@@ -197,7 +197,7 @@ func TestParseSkipsOnlyTheOddGame(t *testing.T) {
 // TestParseNeverPanics swaps every value in real responses, one at a time, for
 // ones of the wrong kind. The results don't matter, only that nothing crashes.
 func TestParseNeverPanics(t *testing.T) {
-	for _, file := range []string{"upcoming.json", "overtime.json", "postponed.json"} {
+	for _, file := range []string{"upcoming.json", "overtime.json", "postponed.json", "networks.json"} {
 		var root any
 		if err := json.Unmarshal(sample(t, file), &root); err != nil {
 			t.Fatal(err)
@@ -243,5 +243,61 @@ func TestParseNeverPanics(t *testing.T) {
 		if tried < 100 {
 			t.Errorf("%s: only tried %d changes", file, tried)
 		}
+	}
+}
+
+func TestNetworks(t *testing.T) {
+	list, skipped, err := parse(sample(t, "networks.json"))
+	if err != nil || skipped != 0 {
+		t.Fatalf("%d skipped, error %v", skipped, err)
+	}
+	want := []string{
+		"ABC/ESPN",
+		"NBA TV", // and local channels
+		"NBC",
+		"League Pass",
+		"", // only a local channel
+		"", // none yet
+	}
+	if len(list) != len(want) {
+		t.Fatalf("got %d games, want %d", len(list), len(want))
+	}
+	for i, g := range list {
+		if g.Network != want[i] {
+			t.Errorf("%s at %s: got %q, want %q", g.Away.Abbr, g.Home.Abbr, g.Network, want[i])
+		}
+	}
+}
+
+// Whatever the feed says about networks, the game is still shown.
+func TestOddNetworks(t *testing.T) {
+	const national = `{"market":"national","names":["NBC"]}`
+	tests := []struct{ name, broadcasts, want string }{
+		{"as usual", `[` + national + `]`, "NBC"},
+		{"missing", "", ""},
+		{"null", `null`, ""},
+		{"text", `"NBC"`, ""},
+		{"an object", `{"names":["NBC"]}`, ""},
+		{"no names", `[{"market":"national"}]`, ""},
+		{"empty names", `[{"market":"national","names":["",""]}]`, ""},
+		{"one name is empty", `[{"market":"national","names":["","ESPN"]}]`, "ESPN"},
+		{"names of the wrong kind", `[{"market":"national","names":7}]`, ""},
+		{"the same one twice", `[` + national + `,` + national + `]`, "NBC"},
+		{"national and League Pass", `[{"market":"away","names":["NBA League Pass"]},` + national + `]`, "NBC"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := oneGame(date, "true", scheduled, quotedZero)
+			if tt.broadcasts != "" {
+				body = strings.Replace(body, `"timeValid"`, `"broadcasts":`+tt.broadcasts+`,"timeValid"`, 1)
+			}
+			list, skipped, err := parse([]byte(body))
+			if err != nil || skipped != 0 || len(list) != 1 {
+				t.Fatalf("got %d games, %d skipped, error %v", len(list), skipped, err)
+			}
+			if list[0].Network != tt.want {
+				t.Errorf("got %q, want %q", list[0].Network, tt.want)
+			}
+		})
 	}
 }

@@ -9,12 +9,6 @@ import (
 	"github.com/RyanDBurke/tray-young/internal/refresh"
 )
 
-// gamesOn reports whether any game is on now, including one of last night's
-// that ran past 3 AM.
-func gamesOn(s refresh.Scores, now time.Time) bool {
-	return count(s.Today.Games, games.Live) > 0 || lastNightLive(s, now) > 0
-}
-
 // maxSummary is how many characters Windows shows of an icon's text.
 const maxSummary = 127
 

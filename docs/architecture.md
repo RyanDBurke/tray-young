@@ -16,14 +16,14 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 
 ## Decisions
 
-- **Go**, over C#. C# suits Windows apps with rich screens, but this one draws rows of text. Go makes one small exe with no runtime to install. Reconsider if the popup ever needs scrolling, animation or many controls.
+- **Go**, over C#. C# suits Windows apps with rich screens, but this one only draws a small popup. Go makes one small exe with no runtime to install. Reconsider if the popup ever needs scrolling, animation or many controls.
 - **Tray Young is its own app.** Its tray icon code started as a copy of what [Blip](https://github.com/RyanDBurke/blip) had (#5), but the popup is new, in code and design (#6). Don't copy more from Blip.
 - **Scores are roughly current, not live.** One request a minute during games is enough, and almost none are needed otherwise (#4).
 - **ESPN's scoreboard feed** (#2). It needs no API key and has the teams, scores, clock, tip-off times and team colors. It's unofficial and can change without notice, so only the `espn` package knows its format.
 - **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern.
 - **The popup shows one day at a time** (#19): yesterday, today or tomorrow. It always opens on today, even in the morning, so seeing last night's scores takes a click.
-- **The icon has two looks** (#5): an orange basketball while a game is on, and its gray outline otherwise. The text says the rest, such as how many games are later.
-- **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback. For now it looks like a Windows menu; #15 gives it its own look.
+- **The icon is always the orange basketball** (#15). It used to be a gray outline when no game was on (#5), but one look is simpler and easier to recognize. A dot for live games would cover much of a 16-pixel icon, and resting the mouse on it already shows what's on.
+- **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback. It has a look of its own, a scoreboard of tiles (#15).
 - **The 30 teams and their colors are built in** (#8), in `games.Teams`. The menu needs them without a connection, and a test checks that each color can be read. ESPN's own colors change now and then.
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
@@ -39,7 +39,8 @@ tray-young/
 │   │                    the 30 teams and their colors (#8)
 │   ├── refresh/         when to fetch next; keeps the last good scores (#4)
 │   ├── art/             the basketball drawing, at any size
-│   ├── tray/            icon and menu (#5), popup (#6, #19), team menu (#8)
+│   ├── tray/            icon and menu (#5), popup (#6, #15, #19), team menu (#8)
+│   │   └── font/        the popup's font and its license (#15)
 │   ├── settings/        what the user has chosen: their teams (#8)
 │   └── win/             Windows API calls missing from x/sys/windows
 ├── tools/appicon/       developer tool: makes the exe's icon (#5)
@@ -68,6 +69,7 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 - The clock of a finished game can say 12:00, so `Clock` is only set while a game is live.
 - Halftime is `in` with the name `STATUS_HALFTIME`. Overtime is period 5 and up.
 - Six abbreviations differ from the usual ones: GS, NO, NY, SA, UTAH and WSH. `espn` changes them, so the rest of the app only sees GSW, NOP, NYK, SAS, UTA and WAS.
+- **Networks** are in `broadcasts`, each with a `market` and `names`. A national one has the market `national`. League Pass is listed as `NBA League Pass` under `away`, and only from some days before the game. Anything odd there means no network, never a missing game.
 - A game that can't be read is left out and counted, and the rest are still shown. The popup says how many are missing. If none can be read, that's an error.
 - Redirects aren't followed, so the app can't be sent to another site.
 - **Each request makes its own connection.** One can die silently while the computer sleeps, and over HTTP/2, which the feed uses, Go can keep trying to use it.
@@ -104,9 +106,9 @@ The three days are fetched separately, one request at a time and today's first. 
 
 ## The tray icon
 
-- **`internal/art/ball.png` is the only picture.** It's the maintainer's own drawing with a white outline added, for dark taskbars. The app shrinks it to the exact size Windows asks for, and takes the gray outline from its black lines. The README shows the same file.
+- **`internal/art/ball.png` is the only picture.** It's the maintainer's own drawing with a white outline added, for dark taskbars. The app shrinks it to the exact size Windows asks for. The README shows the same file.
 - **The exe's icon** is in `cmd/tray-young/rsrc_windows_*.syso`, which `go build` links in by itself. After changing the drawing, remake them with the two commands at the top of `tools/appicon/main.go`; a test fails until you do. They run `go-winres` by version, so it isn't in `go.mod`.
-- **The size and the taskbar's color are checked at every update**, and when Windows says a setting, the display or the scaling changed. The picture is only drawn again if one of them did.
+- **The size is checked at every update**, and when Windows says a setting, the display or the scaling changed. The picture is only drawn again if it did.
 - **Explorer restarting** empties the tray. It then broadcasts `TaskbarCreated`, and the icon is added again. Only top-level windows get that, so the hidden window is one.
 - **The icon is pinned outside the `^` overflow area once**, by setting `IsPromoted` where Windows records the icon (`HKCU\Control Panel\NotifyIconSettings`). That's undocumented, so if it stops working the icon just starts in the overflow. The pinned exe's path is kept in `HKCU\Software\TrayYoung`, so a user's later choice sticks, and an exe that has moved, which Windows takes for a new one, is pinned again.
 - **The first text is the app's name.** Windows gives screen readers an icon's first text and its current one together, as in "Tray Young 2 live, 1 final".
@@ -117,18 +119,23 @@ The three days are fetched separately, one request at a time and today's first. 
 
 ## The popup
 
-`internal/tray` has it in three parts: `rows.go` decides what it says, `place.go` its size and position, and `popup.go` is the window. Only the last one calls Windows.
+`internal/tray` has it in parts: `tiles.go` decides what it says, `place.go` its size and position, `draw.go` draws it with `shapes.go` and `fonts.go`, and `popup.go` is the window. Only `popup.go` and the drawing call Windows.
 
-- **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). It's the same on every day. What's wrong, such as old scores, is said above them.
-- **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. A team that isn't one of the 30 is plain text.
-- **A game of the user's teams** has a ring around its row and a star, so it doesn't depend on color.
+- **Each game is a tile**, in two columns, with the teams stacked. A **live** one is filled, with an orange tag around the clock. An **upcoming** one is outlined. **Final**, postponed and canceled ones are plain. Filled always means live, also for the user's teams. The words differ too, so it doesn't depend on color.
+- **The leading or winning team** has an arrow, and the other's score is dimmed. A tie has neither.
+- **The network** is only on live and upcoming games: the national one, or else "League Pass", dimmed. If two don't fit, the first is shown.
+- **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). It's the same on every day. What's wrong, such as old scores, is said above them, all on one line.
+- **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. The colors are the only sign of the teams besides the letters: no logos. A team that isn't one of the 30 is plain text.
+- **A game of the user's teams** has a border and a star, so it doesn't depend on color. If there's only one, its tile is a whole row.
 - **The day selector** (#19) is at the popup's edge nearest the taskbar or the icon, so usually at the bottom. A click picks a day.
-- **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games and two lines about what's wrong. A shorter list leaves the far end of that empty. The columns are as wide as any day needs, and the icon's place is only looked up when the popup opens.
-- **It has to fit on the screen.** A full day does on a 1080p screen at 200% scaling. If there's no room, the rows are closer together, on every day. If that's not enough, the list ends in "+N more", so the selector is always on the screen.
+- **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games in 8 rows and a line about what's wrong. A shorter list leaves the far end of that empty. The width is fixed, and the icon's place is only looked up when the popup opens.
+- **It has to fit on the screen.** A full day needs 476 pixels at 100% scaling, which is exactly what a 1080p screen has at 200%, so nothing can be made higher without making something else lower. If there's no room, the list ends in "+N more", so the selector is always on the screen.
+- **The font is Barlow Condensed**, built into the exe and given to Windows for this program only. Its digits aren't all as wide, so scores are written one digit at a time, or they'd move as they change. It has no star or arrow.
+- **Windows writes the text, and Go draws the shapes**, right into the picture's pixels. Windows' older drawing functions can't make smooth edges, and the newer ones would be a second library to call.
 - **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup never takes the focus, not even when it's clicked, so the overflow area stays open too.
 - **Closing:** a timer that only runs while the popup is open closes it once the mouse has been off both the icon and the popup for 300 ms, which is enough to cross the gap between them. With the mouse, `NIN_POPUPCLOSE` is ignored: it comes as soon as the mouse leaves the icon, even if it's on its way to the popup. For the keyboard, the popup closes on that message, or when another window comes to the front.
 - **No flicker:** it's drawn out of sight and copied to the window in one step, and only when a row has changed.
-- **It follows** the menu font, the taskbar's scaling and the light or dark setting for apps, which menus use too. The taskbar's own color is a separate setting.
+- **It follows** the taskbar's scaling and the light or dark setting for apps, which menus use too. The taskbar's own color is a separate setting.
 - **If it can't be made or shown**, the icon gets `NIF_SHOWTIP` back, and Windows shows the summary.
 
 ## Settings
@@ -142,6 +149,7 @@ The three days are fetched separately, one request at a time and today's first. 
 ## Dependencies
 
 - The Go standard library, plus `golang.org/x/sys` for calling Windows. Any other module needs a reason written here.
+- **Barlow Condensed** ([SIL Open Font License](../internal/tray/font/OFL.txt)), from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlowcondensed). Two weights add about 220 KB to the exe. The license has to come with every copy of the font.
 - **No cgo**, so building needs no C compiler.
 - **staticcheck** catches bugs and dead code that `go vet` misses. It's a `tool` in `go.mod`, so everyone runs the same version, and it's never part of the exe. Its own dependencies are the `// indirect` lines.
 

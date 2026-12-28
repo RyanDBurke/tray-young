@@ -30,35 +30,9 @@ var drawing = sync.OnceValue(func() *image.NRGBA {
 	return img
 })
 
-// orange is how red the drawing's orange is. Its lines are black, so how far a
-// pixel is below this says how much of a line it is. White is above it.
-const orange = 237
-
 // Ball returns the basketball, size pixels square.
 func Ball(size int) *image.NRGBA {
 	return shrink(drawing(), size)
-}
-
-// Outline returns only the basketball's black lines, in gray, size pixels
-// square: light gray for a dark taskbar, or dark gray for a light one.
-func Outline(size int, lightTaskbar bool) *image.NRGBA {
-	gray := uint8(0xb4)
-	if lightTaskbar {
-		gray = 0x55
-	}
-	src := drawing()
-	lines := image.NewNRGBA(src.Bounds())
-	for i := 0; i < len(src.Pix); i += 4 {
-		red, alpha := min(int(src.Pix[i]), orange), int(src.Pix[i+3])
-		copy(lines.Pix[i:], []uint8{gray, gray, gray, uint8(alpha * (orange - red) / orange)})
-	}
-	img := shrink(lines, size)
-	// The lines are thinner than a pixel at the smallest sizes, so shrinking
-	// leaves them faint. Without the orange, they need to stand out more.
-	for i := 3; i < len(img.Pix); i += 4 {
-		img.Pix[i] = uint8(min(int(img.Pix[i])*9/5, 255))
-	}
-	return img
 }
 
 // shrink fits img in the middle of a transparent square, size pixels wide. Each

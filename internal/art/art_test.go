@@ -35,24 +35,6 @@ func TestBall(t *testing.T) {
 	}
 }
 
-// The two looks must differ by more than color, and the outline must stay
-// visible at the smallest sizes.
-func TestOutline(t *testing.T) {
-	for _, size := range sizes {
-		for _, light := range []bool{false, true} {
-			img := Outline(size, light)
-			if share := solid(img) * 100 / (size * size); share < 15 || share > 55 {
-				t.Errorf("size %d, light %v: %d%% is filled", size, light, share)
-			}
-			for i := 0; i < len(img.Pix); i += 4 {
-				if p := img.Pix[i:]; p[3] != 0 && (p[0] != p[1] || p[1] != p[2] || light != (p[0] < 128)) {
-					t.Fatalf("size %d, light %v: has a pixel of %v", size, light, p[:4])
-				}
-			}
-		}
-	}
-}
-
 func TestShrink(t *testing.T) {
 	// Two pixels wide and one high: opaque red, then transparent green.
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 1))

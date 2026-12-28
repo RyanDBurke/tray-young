@@ -34,7 +34,7 @@ const (
 
 	hwndTopmost             = ^uintptr(0) // the handle value -1
 	monitorDefaultToNearest = 2
-	dwmCornerRoundSmall     = 3     // DWMWCP_ROUNDSMALL
+	dwmCornerRound          = 2     // DWMWCP_ROUND
 	idcArrow                = 32512 // IDC_ARROW, the usual mouse pointer
 )
 
@@ -107,9 +107,9 @@ func CreatePopupWindow(className *uint16, instance windows.Handle, wndProc uintp
 		return 0, callErr("CreateWindowExW", err)
 	}
 	hwnd := windows.HWND(r)
-	// Windows 11 rounds the corners of its menus. Windows 10 can't, so there
-	// this fails and they're square, like its menus.
-	corners := uint32(dwmCornerRoundSmall)
+	// Round corners, as other windows have on Windows 11. Windows 10 can't, so
+	// there this fails and they're square, like its windows.
+	corners := uint32(dwmCornerRound)
 	_ = windows.DwmSetWindowAttribute(hwnd, windows.DWMWA_WINDOW_CORNER_PREFERENCE,
 		unsafe.Pointer(&corners), uint32(unsafe.Sizeof(corners)))
 	return hwnd, nil
