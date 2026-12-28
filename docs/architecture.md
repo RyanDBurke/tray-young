@@ -202,4 +202,4 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 - **There's a zip for each processor**, `tray-young-x64.zip` and `tray-young-arm64.zip`, with the exe, the app's license and the font's. `SHA256SUMS.txt` has their checksums. The names have no version, so that they're the same in every release.
 - **A published release can't be changed**, neither its files nor its tag. GitHub locks them. To fix a mistake, publish a new version.
 - **The exes aren't signed**, since a certificate costs money. So Windows may warn about them, which the README covers.
-- **`docs/popup.png`**, in the README, is drawn by the app's own code from `internal/espn/testdata/live.json`, at 200% scaling and with the Lakers picked. Replace it when the popup's look changes.
+- **`docs/showcase.gif`**, at the top of the README, is made in a separate, private repo of the maintainer's (#34), whose README says how. The popup and menu in it are drawn by this app's own code, with sample games. When their look changes, render it again there and copy the new file here.
