@@ -143,40 +143,52 @@ func TestScoresOf(t *testing.T) {
 	}
 }
 
-func TestCutTiles(t *testing.T) {
-	list := func(count, mine int) (tiles []tile) {
-		for i := range count {
-			tiles = append(tiles, tile{status: string(rune('a' + i)), mine: i < mine})
-		}
-		return tiles
-	}
+func TestFit(t *testing.T) {
 	tests := []struct {
 		count, mine, rows int
-		shown             int // before "+N more"
+		wide              int
 		more              string
 	}{
-		{15, 0, 8, 15, ""},
-		{15, 1, 8, 15, ""}, // the first one is a whole row
-		{15, 2, 8, 15, ""},
-		{15, 15, 8, 15, ""},
-		{4, 0, 2, 4, ""},
-		{4, 1, 2, 2, "+2 more"},
-		{5, 0, 2, 3, "+2 more"},
-		{5, 3, 2, 3, "+2 more"},
-		{0, 0, 2, 0, ""},
+		{15, 0, 9, 0, ""},
+		{15, 1, 9, 1, ""},
+		{15, 2, 9, 2, ""},
+		{15, 3, 9, 3, ""},
+		{1, 1, 9, 1, ""},
+		{3, 3, 9, 3, ""},
+		{0, 0, 9, 0, ""},
+		// On a 1080p screen at 200%.
+		{15, 1, 8, 1, ""},
+		{15, 2, 8, 0, ""},
+		{15, 3, 8, 0, ""},
+		{14, 2, 8, 2, ""},
+		{13, 3, 8, 3, ""},
+		// On a tiny one.
+		{4, 0, 2, 0, ""},
+		{4, 1, 2, 0, ""},
+		{3, 1, 2, 1, ""},
+		{5, 0, 2, 0, "+2 more"},
+		{5, 3, 2, 0, "+2 more"},
 	}
 	for _, tt := range tests {
-		tiles := list(tt.count, tt.mine)
-		before := slices.Clone(tiles)
-		got := cutTiles(tiles, tt.rows)
-		more := ""
-		if n := len(got); n > 0 && got[n-1].more != "" {
-			more = got[n-1].more
-			got = got[:n-1]
+		var tiles []tile
+		for i := range tt.count {
+			tiles = append(tiles, tile{status: string(rune('a' + i)), mine: i < tt.mine})
 		}
-		if !slices.Equal(got, before[:tt.shown]) || more != tt.more {
-			t.Errorf("%d tiles, %d of the user's, in %d rows: got %d and %q, want %d and %q",
-				tt.count, tt.mine, tt.rows, len(got), more, tt.shown, tt.more)
+		before := slices.Clone(tiles)
+		got := view{tiles: tiles}.fit(tt.rows)
+		shown, more := got.tiles, ""
+		if n := len(shown); n > 0 && shown[n-1].more != "" {
+			shown, more = shown[:n-1], shown[n-1].more
+		}
+		if got.wide != tt.wide || more != tt.more || !slices.Equal(shown, before[:len(shown)]) {
+			t.Errorf("%d tiles, %d of the user's, in %d rows: got %d wide and %q, want %d and %q",
+				tt.count, tt.mine, tt.rows, got.wide, more, tt.wide, tt.more)
+		}
+		if more == "" && len(shown) != tt.count {
+			t.Errorf("%d tiles in %d rows: %d are missing without a word", tt.count, tt.rows, tt.count-len(shown))
+		}
+		if used := rowsOf(len(got.tiles), got.wide); used > tt.rows {
+			t.Errorf("%d tiles, %d of the user's: take %d rows of %d", tt.count, tt.mine, used, tt.rows)
 		}
 		if !slices.Equal(tiles, before) {
 			t.Error("the list it was given has changed")

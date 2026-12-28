@@ -195,20 +195,34 @@ func (c Canvas) Fill(col color.NRGBA) {
 func (c Canvas) Shape(at image.Point, mask *image.Alpha, col color.NRGBA) {
 	// Windows may still have text to write. It would end up on top.
 	procGdiFlush.Call()
-	paint := [3]int{int(col.B), int(col.G), int(col.R)}
 	box := mask.Rect.Sub(mask.Rect.Min).Add(at).Intersect(image.Rectangle{Max: c.size})
 	from := mask.Rect.Min.Sub(at)
 	for y := box.Min.Y; y < box.Max.Y; y++ {
 		for x := box.Min.X; x < box.Max.X; x++ {
-			alpha := int(mask.AlphaAt(x+from.X, y+from.Y).A) * int(col.A) / 255
-			if alpha == 0 {
-				continue
-			}
-			pixel := c.pixels[(y*c.size.X+x)*4:]
-			for i, p := range paint {
-				pixel[i] = uint8((int(pixel[i])*(255-alpha) + p*alpha + 127) / 255)
-			}
+			c.blend(x, y, col, int(mask.AlphaAt(x+from.X, y+from.Y).A)*int(col.A)/255)
 		}
+	}
+}
+
+// Image draws a picture with its top left corner at a point. What's below shows
+// through where it's transparent.
+func (c Canvas) Image(at image.Point, img *image.NRGBA) {
+	procGdiFlush.Call() // see Shape
+	box := img.Rect.Sub(img.Rect.Min).Add(at).Intersect(image.Rectangle{Max: c.size})
+	from := img.Rect.Min.Sub(at)
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		for x := box.Min.X; x < box.Max.X; x++ {
+			col := img.NRGBAAt(x+from.X, y+from.Y)
+			c.blend(x, y, col, int(col.A))
+		}
+	}
+}
+
+// blend mixes a color into a pixel. alpha is how much of it, up to 255.
+func (c Canvas) blend(x, y int, col color.NRGBA, alpha int) {
+	pixel := c.pixels[(y*c.size.X+x)*4:]
+	for i, paint := range [3]uint8{col.B, col.G, col.R} {
+		pixel[i] = uint8((int(pixel[i])*(255-alpha) + int(paint)*alpha + 127) / 255)
 	}
 }
 

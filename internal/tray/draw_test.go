@@ -13,6 +13,7 @@ import (
 // Text needs a contrast of 4.5 to be easy to read, and other parts 3 to be easy
 // to see.
 func TestColors(t *testing.T) {
+	yellow := color.NRGBA{R: 0xF6, G: 0xE9, A: 0xFF} // the star
 	for name, p := range map[string]palette{"dark": darkPalette, "light": lightPalette} {
 		for _, tt := range []struct {
 			what  string
@@ -29,6 +30,18 @@ func TestColors(t *testing.T) {
 			if got := contrast(tt.a, tt.b); got < tt.least {
 				t.Errorf("%s, %s: the contrast is %.2f, want %.1f", name, tt.what, got, tt.least)
 			}
+		}
+		// The star needs an outline where it's too close to what's behind it.
+		if edge := p.starLine; edge.A == 0 {
+			edge = yellow
+			if got := contrast(edge, p.back); got < 3 {
+				t.Errorf("%s: the star has no outline, and a contrast of %.2f", name, got)
+			}
+		} else if contrast(edge, p.back) < 3 || contrast(edge, yellow) < 3 {
+			t.Errorf("%s: the star's outline doesn't stand out", name)
+		}
+		if clear, faint := contrast(p.upcoming, p.back), contrast(p.over, p.back); faint >= clear*2/3 {
+			t.Errorf("%s: the outline of a game that's over is %.2f, too close to an upcoming one's %.2f", name, faint, clear)
 		}
 	}
 }

@@ -23,8 +23,7 @@ type shapeKind int
 const (
 	boxShape     shapeKind = iota // with round corners
 	outlineShape                  // the edge of such a box, inside its size
-	starShape
-	arrowShape // points left, at the score it's next to
+	arrowShape                    // points left, at the score it's next to
 )
 
 func (s shapes) mask(want shape) *image.Alpha {
@@ -36,20 +35,11 @@ func (s shapes) mask(want shape) *image.Alpha {
 	return mask
 }
 
-// The corners of the star and the arrow, in a box 1 wide and 1 high.
-var (
-	starCorners = [][2]float64{
-		{.5, .05}, {.633, .342}, {.95, .375}, {.717, .592}, {.783, .908},
-		{.5, .75}, {.217, .908}, {.283, .592}, {.05, .375}, {.367, .342},
-	}
-	arrowCorners = [][2]float64{{1, 0}, {1, 1}, {0, .5}}
-)
+// arrowCorners is the arrow, in a box 1 wide and 1 high.
+var arrowCorners = [][2]float64{{1, 0}, {1, 1}, {0, .5}}
 
 func (s shape) draw() *image.Alpha {
-	switch s.kind {
-	case starShape:
-		return drawPolygon(s.size, starCorners)
-	case arrowShape:
+	if s.kind == arrowShape {
 		return drawPolygon(s.size, arrowCorners)
 	}
 	mask := image.NewAlpha(image.Rectangle{Max: s.size})

@@ -42,10 +42,11 @@ type view struct {
 	message string // what's wrong, above the games
 	empty   string // instead of games, if there are none to show
 	tiles   []tile
+	wide    int // how many of the first tiles have a whole row; see fit
 }
 
 func (v view) equal(other view) bool {
-	return v.message == other.message && v.empty == other.empty && slices.Equal(v.tiles, other.tiles)
+	return v.message == other.message && v.empty == other.empty && slices.Equal(v.tiles, other.tiles) && v.wide == other.wide
 }
 
 // tile is one game in the popup.
@@ -70,7 +71,7 @@ type side struct {
 type tileKind int
 
 const (
-	overTile     tileKind = iota // plain: final, postponed or canceled
+	overTile     tileKind = iota // faintly outlined: final, postponed or canceled
 	upcomingTile                 // outlined
 	liveTile                     // filled, with a tag around the clock
 )
@@ -132,22 +133,26 @@ func gameTile(g games.Game, clock func(time.Time) string, teams []string) tile {
 	return t
 }
 
-// oneWide reports whether the first tile takes a whole row: if it's the only
-// game of the user's teams, which come first.
-func oneWide(tiles []tile) bool {
-	return len(tiles) > 0 && tiles[0].mine && (len(tiles) == 1 || !tiles[1].mine)
+// fit makes the tiles fit in some rows. Each game of the user's teams, which come
+// first, has a row to itself. If that's too much, they're in the two columns like
+// the rest, and if that's still too much, the list ends in "+N more".
+func (v view) fit(rows int) view {
+	v.wide = 0
+	for v.wide < len(v.tiles) && v.tiles[v.wide].mine {
+		v.wide++
+	}
+	if rowsOf(len(v.tiles), v.wide) <= rows {
+		return v
+	}
+	v.wide = 0
+	if most := 2 * rows; len(v.tiles) > most {
+		shown := most - 1 // "+N more" takes a place
+		v.tiles = append(v.tiles[:shown:shown], tile{more: fmt.Sprintf("+%d more", len(v.tiles)-shown)})
+	}
+	return v
 }
 
-// cutTiles shortens a list that there's no room for, which takes a small screen
-// with a high scaling. There's room for some rows of two.
-func cutTiles(tiles []tile, rows int) []tile {
-	most := 2 * rows
-	if oneWide(tiles) {
-		most--
-	}
-	if len(tiles) <= most {
-		return tiles
-	}
-	shown := max(most-1, 0) // "+N more" takes a place
-	return append(tiles[:shown:shown], tile{more: fmt.Sprintf("+%d more", len(tiles)-shown)})
+// rowsOf is how many rows some tiles take, if the first few have one each.
+func rowsOf(tiles, wide int) int {
+	return wide + (tiles-wide+1)/2
 }

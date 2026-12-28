@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// night is a view with some games, the first of them of the user's teams.
+// night is a view with some games, the first of them of the user's teams, on a
+// screen with room for everything.
 func night(count, mine int, message string) view {
 	v := view{message: message}
 	for i := range count {
@@ -14,7 +15,7 @@ func night(count, mine int, message string) view {
 	if count == 0 {
 		v.empty = "No games today"
 	}
-	return v
+	return v.fit(fullRows)
 }
 
 func TestLayOut(t *testing.T) {
@@ -22,19 +23,19 @@ func TestLayOut(t *testing.T) {
 		name                string
 		v                   view
 		height              int // at 100% scaling
-		wide                bool
+		wide                int
 		lastColumn, lastRow int
 	}{
-		{"none", night(0, 0, ""), 8 + 96 + 8 + 32 + 8, false, 0, 0},
-		{"one", night(1, 0, ""), 8 + 46 + 8 + 32 + 8, false, 0, 0},
-		{"one of the user's", night(1, 1, ""), 8 + 46 + 8 + 32 + 8, true, 0, 0},
-		{"two", night(2, 0, ""), 8 + 46 + 8 + 32 + 8, false, 1, 0},
-		{"one of two is the user's", night(2, 1, ""), 8 + 96 + 8 + 32 + 8, true, 0, 1},
-		{"two of the user's", night(3, 2, ""), 8 + 96 + 8 + 32 + 8, false, 0, 1},
-		{"a message", night(2, 0, "Scores from 8:00 PM"), 8 + 16 + 8 + 46 + 8 + 32 + 8, false, 1, 0},
-		{"a full day", night(15, 0, ""), 452, false, 0, 7},
-		{"a full day with one of the user's", night(15, 1, "Scores from 8:00 PM"), 476, true, 1, 7},
-		{"a full day with three", night(15, 3, ""), 452, false, 0, 7},
+		{"none", night(0, 0, ""), 8 + 96 + 8 + 32 + 8, 0, 0, 0},
+		{"one", night(1, 0, ""), 8 + 46 + 8 + 32 + 8, 0, 0, 0},
+		{"one of the user's", night(1, 1, ""), 8 + 46 + 8 + 32 + 8, 1, 0, 0},
+		{"two", night(2, 0, ""), 8 + 46 + 8 + 32 + 8, 0, 1, 0},
+		{"one of two is the user's", night(2, 1, ""), 8 + 96 + 8 + 32 + 8, 1, 0, 1},
+		{"two of the user's", night(3, 2, ""), 8 + 146 + 8 + 32 + 8, 2, 0, 2},
+		{"a message", night(2, 0, "Scores from 8:00 PM"), 8 + 16 + 8 + 46 + 8 + 32 + 8, 0, 1, 0},
+		{"a full day", night(15, 0, ""), 452, 0, 0, 7},
+		{"a full day with one of the user's", night(15, 1, "Scores from 8:00 PM"), 476, 1, 1, 7},
+		{"a full day with three of the user's", night(15, 3, "Scores from 8:00 PM"), 526, 3, 1, 8},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -47,7 +48,7 @@ func TestLayOut(t *testing.T) {
 			}
 			for i, box := range l.tiles {
 				width := 176
-				if i == 0 && tt.wide {
+				if i < tt.wide {
 					width = 356
 				}
 				if box.Size() != image.Pt(width, 46) {
@@ -67,7 +68,7 @@ func TestLayOut(t *testing.T) {
 // Nothing overlaps or leaves the popup, at any scaling.
 func TestLayOutParts(t *testing.T) {
 	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
-		for _, v := range []view{night(0, 0, ""), night(0, 0, "old"), night(1, 1, ""), night(6, 1, "old"), night(15, 0, "old"), night(15, 1, ""), night(15, 4, "")} {
+		for _, v := range []view{night(0, 0, ""), night(0, 0, "old"), night(1, 1, ""), night(6, 1, "old"), night(15, 0, "old"), night(15, 1, ""), night(15, 3, "")} {
 			for _, onTop := range []bool{false, true} {
 				l := layOut(v, onTop, dpi)
 				parts := append([]image.Rectangle{l.picker}, l.tiles...)
@@ -180,12 +181,19 @@ func TestPopupFits(t *testing.T) {
 			} {
 				gap := scale(screenGap, dpi)
 				rows := roomForRows(at.work.Dy()-2*gap, dpi)
+				// A row for each of the user's games on a full day takes 526 pixels at
+				// 100%, and the gaps 16. The usual 1080p at 200% and 1440p at 250% have
+				// less.
+				if small := at.work.Dy()*96/dpi < 526+16; (rows < fullRows) != small {
+					t.Errorf("%v at %d DPI, %s: room for %d rows", screen.size, dpi, name, rows)
+				}
 				var selector image.Rectangle // on the screen
 				for _, v := range []view{
-					night(15, 0, message), night(15, 1, message), night(15, 4, message),
+					night(15, 0, message), night(15, 1, message), night(15, 2, message), night(15, 3, message),
 					night(15, 1, ""), night(7, 0, ""), night(1, 0, ""), night(0, 0, ""),
 				} {
-					if cut := cutTiles(v.tiles, rows); len(cut) != len(v.tiles) || (len(cut) > 0 && cut[len(cut)-1].more != "") {
+					v = v.fit(rows)
+					if n := len(v.tiles); n > 0 && v.tiles[n-1].more != "" {
 						t.Errorf("%v at %d DPI, %s: no room for %d games in %d rows", screen.size, dpi, name, len(v.tiles), rows)
 					}
 					room, daysOnTop := place(roomSize(rows, dpi), at.icon, at.work, gap)
@@ -220,8 +228,7 @@ func TestPopupOnATinyScreen(t *testing.T) {
 	if rows < leastRows || rows >= fullRows {
 		t.Fatalf("room for %d rows", rows)
 	}
-	v := night(15, 1, "Scores from 8:15 PM")
-	v.tiles = cutTiles(v.tiles, rows)
+	v := night(15, 1, "Scores from 8:15 PM").fit(rows)
 	room, daysOnTop := place(roomSize(rows, dpi), icon, work, gap)
 	got := shorten(room, layOut(v, daysOnTop, dpi).size.Y, daysOnTop)
 	if !got.In(work) || got.Overlaps(icon) {

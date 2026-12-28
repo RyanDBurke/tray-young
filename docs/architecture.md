@@ -38,7 +38,7 @@ tray-young/
 │   ├── games/           the Game type, which games are today's (#3), their order (#6),
 │   │                    the 30 teams and their colors (#8)
 │   ├── refresh/         when to fetch next; keeps the last good scores (#4)
-│   ├── art/             the basketball drawing, at any size
+│   ├── art/             the basketball and star drawings, at any size
 │   ├── tray/            icon and menu (#5), popup (#6, #15, #19), team menu (#8)
 │   │   └── font/        the popup's font and its license (#15)
 │   ├── settings/        what the user has chosen: their teams (#8)
@@ -106,14 +106,14 @@ The three days are fetched separately, one request at a time and today's first. 
 
 ## The tray icon
 
-- **`internal/art/ball.png` is the only picture.** It's the maintainer's own drawing with a white outline added, for dark taskbars. The app shrinks it to the exact size Windows asks for. The README shows the same file.
+- **`internal/art` has the only pictures**, both the maintainer's own drawings: `ball.png`, with a white outline added for dark taskbars, and `star.png`, for the popup. The app shrinks them to the exact size needed. The README shows the same ball.
 - **The exe's icon** is in `cmd/tray-young/rsrc_windows_*.syso`, which `go build` links in by itself. After changing the drawing, remake them with the two commands at the top of `tools/appicon/main.go`; a test fails until you do. They run `go-winres` by version, so it isn't in `go.mod`.
 - **The size is checked at every update**, and when Windows says a setting, the display or the scaling changed. The picture is only drawn again if it did.
 - **Explorer restarting** empties the tray. It then broadcasts `TaskbarCreated`, and the icon is added again. Only top-level windows get that, so the hidden window is one.
 - **The icon is pinned outside the `^` overflow area once**, by setting `IsPromoted` where Windows records the icon (`HKCU\Control Panel\NotifyIconSettings`). That's undocumented, so if it stops working the icon just starts in the overflow. The pinned exe's path is kept in `HKCU\Software\TrayYoung`, so a user's later choice sticks, and an exe that has moved, which Windows takes for a new one, is pinned again.
 - **The first text is the app's name.** Windows gives screen readers an icon's first text and its current one together, as in "Tray Young 2 live, 1 final".
 - **Its text starts with today's games of the user's teams**: "LAL 88, PHX 91, Q3 4:44. 2 live, 1 final". Windows allows 127 characters, so teams are abbreviated, and games that don't fit are left out.
-- **The My teams menu** has two columns, so that it fits on the screen. Picking a team adds or removes it, and None removes them all. Windows closes the menu after each pick; #20 gives it its own look.
+- **The My teams menu** has two columns, so that it fits on the screen. Picking a team adds or removes it, and None removes them all. **There can be 3**, so that each can have a row in the popup; then the other teams are gray. Windows closes the menu after each pick; #20 gives it its own look.
 - **Dark menus** use functions in `uxtheme.dll` that aren't documented. If they're missing, the menu is light.
 - **One copy at a time**, by the mutex `Local\TrayYoung`. A second one exits without a word.
 
@@ -121,16 +121,16 @@ The three days are fetched separately, one request at a time and today's first. 
 
 `internal/tray` has it in parts: `tiles.go` decides what it says, `place.go` its size and position, `draw.go` draws it with `shapes.go` and `fonts.go`, and `popup.go` is the window. Only `popup.go` and the drawing call Windows.
 
-- **Each game is a tile**, in two columns, with the teams stacked. A **live** one is filled, with an orange tag around the clock. An **upcoming** one is outlined. **Final**, postponed and canceled ones are plain. Filled always means live, also for the user's teams. The words differ too, so it doesn't depend on color.
+- **Each game is a tile**, in two columns, with the teams stacked. A **live** one is filled, with an orange tag around the clock. An **upcoming** one is outlined. **Final**, postponed and canceled ones have a fainter outline, so that a day of finished games looks like the others. Filled always means live, also for the user's teams. The words differ too, so it doesn't depend on color.
 - **The leading or winning team** has an arrow, and the other's score is dimmed. A tie has neither.
-- **The network** is only on live and upcoming games: the national one, or else "League Pass", dimmed. If two don't fit, the first is shown.
+- **The network** is only on live and upcoming games: the national one, or else "League Pass". It's always dimmed. If two don't fit, the first is shown.
 - **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). It's the same on every day. What's wrong, such as old scores, is said above them, all on one line.
 - **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. The colors are the only sign of the teams besides the letters: no logos. A team that isn't one of the 30 is plain text.
-- **A game of the user's teams** has a border and a star, so it doesn't depend on color. If there's only one, its tile is a whole row.
+- **A game of the user's teams** has a border and a star, so it doesn't depend on color. The star is yellow, so it has a dark outline in light mode. Its tile is a whole row. Where that leaves too little room, which is on nights with 14 or 15 games on a 1080p screen at 200% or a 1440p one at 250%, these games are in the two columns like the rest.
 - **The day selector** (#19) is at the popup's edge nearest the taskbar or the icon, so usually at the bottom. A click picks a day.
-- **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games in 8 rows and a line about what's wrong. A shorter list leaves the far end of that empty. The width is fixed, and the icon's place is only looked up when the popup opens.
-- **It has to fit on the screen.** A full day needs 476 pixels at 100% scaling, which is exactly what a 1080p screen has at 200%, so nothing can be made higher without making something else lower. If there's no room, the list ends in "+N more", so the selector is always on the screen.
-- **The font is Barlow Condensed**, built into the exe and given to Windows for this program only. Its digits aren't all as wide, so scores are written one digit at a time, or they'd move as they change. It has no star or arrow.
+- **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games in 9 rows and a line about what's wrong. A shorter list leaves the far end of that empty. The width is fixed, and the icon's place is only looked up when the popup opens.
+- **It has to fit on the screen.** A full day needs 526 pixels at 100% scaling, or 476 with 8 rows, which is exactly what a 1080p screen has at 200%. So nothing can be made higher without making something else lower. If there's still no room, the list ends in "+N more", so the selector is always on the screen.
+- **The font is Barlow Condensed**, built into the exe and given to Windows for this program only. Its digits aren't all as wide, so scores are written one digit at a time, or they'd move as they change. It has no arrow, so that's drawn.
 - **Windows writes the text, and Go draws the shapes**, right into the picture's pixels. Windows' older drawing functions can't make smooth edges, and the newer ones would be a second library to call.
 - **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup never takes the focus, not even when it's clicked, so the overflow area stays open too.
 - **Closing:** a timer that only runs while the popup is open closes it once the mouse has been off both the icon and the popup for 300 ms, which is enough to cross the gap between them. With the mouse, `NIN_POPUPCLOSE` is ignored: it comes as soon as the mouse leaves the icon, even if it's on its way to the popup. For the keyboard, the popup closes on that message, or when another window comes to the front.
@@ -142,7 +142,7 @@ The three days are fetched separately, one request at a time and today's first. 
 
 `internal/settings` keeps them in the registry, in `HKCU\Software\TrayYoung` (#8).
 
-- **`Teams`** has the abbreviations of the user's teams, as in `BOS,OKC`. Ones that aren't among the 30 are ignored. If it's missing or empty, there are none.
+- **`Teams`** has the abbreviations of the user's teams, as in `BOS,OKC`. Ones that aren't among the 30 are ignored, and so are any after the first 3 by name. If it's missing or empty, there are none.
 - **If saving fails**, the choice lasts until the app quits.
 - Tests use a key of their own, never the user's.
 

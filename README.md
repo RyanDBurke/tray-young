@@ -8,7 +8,7 @@ NBA scores and tip-off times, right from your Windows tray.
 
 - The icon is an orange basketball.
 - Hover over the icon to see every game today, with scores or tip-off times in your time zone. Click Yesterday or Tomorrow for theirs.
-- Pick your teams, and their games are always first and highlighted.
+- Pick up to three teams, and their games are always first and highlighted.
 
 Scores refresh about once a minute during games. It's for keeping loose track, not for following every play.
 

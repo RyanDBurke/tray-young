@@ -16,9 +16,9 @@ const (
 )
 
 const (
-	// fullRows is how many rows of tiles the popup keeps room for: 15 games, the
-	// most that 30 teams can play, are 8 rows even if the first is one game.
-	fullRows = 8
+	// fullRows is how many rows of tiles the popup keeps room for, if it can: 15
+	// games, the most that 30 teams can play, with a row for each of maxTeams.
+	fullRows = maxTeams + (15-maxTeams)/2
 	// leastRows is how many it has on the smallest screen. When there are no
 	// games, the text saying so takes as much room.
 	leastRows = 2
@@ -84,7 +84,7 @@ func layOut(v view, daysOnTop bool, dpi int) layout {
 	if len(v.tiles) == 0 {
 		l.empty = next(rowsHeight(leastRows, dpi))
 	} else {
-		l.tiles = layOutTiles(v.tiles, next, dpi)
+		l.tiles = layOutTiles(len(v.tiles), v.wide, next, dpi)
 	}
 	if !daysOnTop {
 		l.picker = next(scale(daysHeight, dpi))
@@ -98,29 +98,21 @@ func layOut(v view, daysOnTop bool, dpi int) layout {
 	return l
 }
 
-// layOutTiles puts the tiles in two columns, except for one that takes a whole
-// row.
-func layOutTiles(tiles []tile, next func(height int) image.Rectangle, dpi int) []image.Rectangle {
-	places := len(tiles)
-	wide := oneWide(tiles)
-	if wide {
-		places++
-	}
-	rows := (places + 1) / 2
-	all := next(rowsHeight(rows, dpi))
+// layOutTiles puts some tiles in two columns, below the first few, which have a
+// whole row each.
+func layOutTiles(count, wide int, next func(height int) image.Rectangle, dpi int) []image.Rectangle {
+	all := next(rowsHeight(rowsOf(count, wide), dpi))
 	height, gap := scale(tileHeight, dpi), scale(tileGap, dpi)
 
-	var boxes []image.Rectangle
-	for at := range places {
+	boxes := make([]image.Rectangle, count)
+	for i := range boxes {
+		at := max(i-wide, 0) // among those in two columns
 		row := all
-		row.Min.Y += at / 2 * (height + gap)
+		row.Min.Y += (min(i, wide) + at/2) * (height + gap)
 		row.Max.Y = row.Min.Y + height
-		switch {
-		case wide && at == 0:
-			boxes = append(boxes, row)
-		case wide && at == 1: // taken by the first
-		default:
-			boxes = append(boxes, column(row, at%2, 2, gap))
+		boxes[i] = row
+		if i >= wide {
+			boxes[i] = column(row, at%2, 2, gap)
 		}
 	}
 	return boxes

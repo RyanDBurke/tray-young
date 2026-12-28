@@ -1,5 +1,5 @@
-// Package art draws the tray icon from the hand-drawn basketball, at whatever
-// size Windows asks for.
+// Package art has the hand-drawn pictures, at whatever size they're needed: the
+// basketball, which is the tray icon, and the star next to the user's teams.
 //
 // The exe's own icon is made from the same drawing. After changing ball.png,
 // remake it: see tools/appicon.
@@ -7,7 +7,7 @@ package art
 
 import (
 	"bytes"
-	_ "embed" // for ballPNG
+	_ "embed" // for the pictures
 	"image"
 	"image/color"
 	"image/draw"
@@ -15,24 +15,37 @@ import (
 	"sync"
 )
 
-//go:embed ball.png
-var ballPNG []byte
+var (
+	//go:embed ball.png
+	ballPNG []byte
+	//go:embed star.png
+	starPNG []byte
 
-// drawing is the basketball as drawn: orange with black lines and a white
-// outline, on a transparent background.
-var drawing = sync.OnceValue(func() *image.NRGBA {
-	src, err := png.Decode(bytes.NewReader(ballPNG))
+	// As drawn, on a transparent background: the ball is orange with black
+	// lines and a white outline, and the star is all yellow.
+	ball = sync.OnceValue(func() *image.NRGBA { return decode(ballPNG) })
+	star = sync.OnceValue(func() *image.NRGBA { return decode(starPNG) })
+)
+
+func decode(file []byte) *image.NRGBA {
+	src, err := png.Decode(bytes.NewReader(file))
 	if err != nil {
 		panic(err) // the picture is built in, and a test decodes it
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, src.Bounds().Dx(), src.Bounds().Dy()))
 	draw.Draw(img, img.Bounds(), src, src.Bounds().Min, draw.Src)
 	return img
-})
+}
 
 // Ball returns the basketball, size pixels square.
 func Ball(size int) *image.NRGBA {
-	return shrink(drawing(), size)
+	return shrink(ball(), size)
+}
+
+// Star returns the star, in the middle of a square of size pixels. It's wider
+// than it's high.
+func Star(size int) *image.NRGBA {
+	return shrink(star(), size)
 }
 
 // shrink fits img in the middle of a transparent square, size pixels wide. Each

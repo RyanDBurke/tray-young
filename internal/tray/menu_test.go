@@ -28,6 +28,9 @@ func TestTeamItems(t *testing.T) {
 			if info, _ := games.FindTeam(picked[0]); info.Name != item.text {
 				t.Errorf("%q stands for %q", item.text, picked)
 			}
+			if full := len(teams) == maxTeams; item.off != (full && !item.checked) {
+				t.Errorf("%q: %q has off %v", teams, item.text, item.off)
+			}
 			if item.checked != slices.Contains(teams, picked[0]) {
 				t.Errorf("%q: %q has checked %v", teams, item.text, item.checked)
 			}
@@ -50,6 +53,7 @@ func TestPickTeams(t *testing.T) {
 		{"another", []string{"OKC"}, id("BOS"), []string{"BOS", "OKC"}, true},
 		{"one of them again", []string{"BOS", "DEN", "OKC"}, id("DEN"), []string{"BOS", "OKC"}, true},
 		{"the only one again", []string{"OKC"}, id("OKC"), nil, true},
+		{"one too many", []string{"BOS", "DEN", "OKC"}, id("ATL"), []string{"BOS", "DEN", "OKC"}, false},
 		{"None", []string{"BOS", "OKC"}, menuNoTeam, nil, true},
 		{"Quit", []string{"OKC"}, menuQuit, []string{"OKC"}, false},
 		{"nothing", []string{"OKC"}, 0, []string{"OKC"}, false},
@@ -69,5 +73,8 @@ func TestPickTeams(t *testing.T) {
 func TestRealTeams(t *testing.T) {
 	if got, want := realTeams([]string{"OKC", "XYZ", "bos", "BOS", "OKC", ""}), []string{"BOS", "OKC"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+	if got, want := realTeams([]string{"OKC", "DEN", "BOS", "ATL"}), []string{"ATL", "BOS", "DEN"}; !slices.Equal(got, want) {
+		t.Errorf("too many: got %q, want %q", got, want)
 	}
 }

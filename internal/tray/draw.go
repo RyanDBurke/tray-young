@@ -13,8 +13,8 @@ import (
 const (
 	tilePad       = 8 // left and right
 	tileRadius    = 5
-	mineLine      = 2 // around a game of the user's teams
-	upcomingLine  = 1
+	mineLine      = 2  // around a game of the user's teams
+	tileLine      = 1  // around any other that isn't live
 	sideHeight    = 19 // a team's line
 	statusHeight  = 17 // the status, and the network
 	lineGap       = 2  // between two lines
@@ -26,13 +26,14 @@ const (
 	scoreDigits   = 3
 	arrowWidth    = 6
 	arrowHeight   = 8
-	starSize      = 12
-	starGap       = 3 // the least between the teams and the star
-	tagPad        = 5 // left and right of the clock
+	starSize      = 14 // its width
+	starLine      = 1  // around it, if it has an outline
+	starGap       = 2  // the least between the teams and the star
+	tagPad        = 5  // left and right of the clock
 	tagRadius     = 3
 	pickerRadius  = 6
 	dayRadius     = 4
-	networkMargin = 3 // the least between a network and what's left of it
+	networkMargin = 2 // the least between a network and what's left of it
 )
 
 // palette is the popup's colors.
@@ -40,17 +41,20 @@ type palette struct {
 	back, text, dim color.NRGBA
 	fill            color.NRGBA // of a live game and the day selector
 	upcoming        color.NRGBA // of an upcoming game
+	over            color.NRGBA // of one that's over, which is fainter
+	starLine        color.NRGBA // around the star, which is yellow and hard to see on white
 	chipLine        color.NRGBA // so that a black team shows on a dark popup
 }
 
 var (
 	darkPalette = palette{
 		back: hex(0x12161C), text: hex(0xFFFFFF), dim: hex(0xA3ACB8),
-		fill: hex(0x232A34), upcoming: hex(0x5F6B7C), chipLine: color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0x66},
+		fill: hex(0x232A34), upcoming: hex(0x5F6B7C), over: hex(0x343D4A), chipLine: color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0x66},
 	}
 	lightPalette = palette{
 		back: hex(0xFFFFFF), text: hex(0x12161C), dim: hex(0x5A6370),
-		fill: hex(0xE9EDF2), upcoming: hex(0x8A94A2), chipLine: color.NRGBA{A: 0x40},
+		fill: hex(0xE9EDF2), upcoming: hex(0x8A94A2), over: hex(0xCBD2DB), chipLine: color.NRGBA{A: 0x40},
+		starLine: hex(0x12161C),
 	}
 
 	// The tag around a live game's clock is the same in both.
@@ -68,6 +72,7 @@ type painter struct {
 	palette
 	fonts  fonts
 	shapes shapes
+	star   *image.NRGBA
 	dpi    int
 }
 
@@ -108,7 +113,9 @@ func (p painter) tile(t tile, box image.Rectangle) {
 	case t.mine:
 		p.outline(box, tileRadius, mineLine, p.text)
 	case t.kind == upcomingTile:
-		p.outline(box, tileRadius, upcomingLine, p.upcoming)
+		p.outline(box, tileRadius, tileLine, p.upcoming)
+	case t.kind == overTile:
+		p.outline(box, tileRadius, tileLine, p.over)
 	}
 
 	inside := box
@@ -118,15 +125,35 @@ func (p painter) tile(t tile, box image.Rectangle) {
 	for i, line := range p.lines(inside, 2, sideHeight) {
 		end = p.side(t.sides[i], line)
 	}
-	if t.mine {
-		// In the middle, or in a narrow tile as close to it as the scores allow.
-		size := p.scale(starSize)
-		x := max((box.Min.X+box.Max.X-size)/2, end+p.scale(starGap))
-		y := (box.Min.Y + box.Max.Y - size) / 2
-		end = x + size
-		p.shape(image.Rect(x, y, end, y+size), starShape, p.text)
+	if !t.mine {
+		p.status(t, inside, end)
+		return
 	}
-	p.status(t, inside, end)
+	start := p.status(t, inside, end+p.scale(starGap)+p.star.Rect.Dx())
+	if wide := p.scale(popupWidth) / 2; box.Dx() > wide {
+		end, start = box.Min.X, box.Max.X
+	}
+	// In the middle of the tile, or of what's empty in a narrow one.
+	free := image.Rect(end, box.Min.Y, start, box.Max.Y)
+	p.drawStar(textIn(free, p.star.Rect.Size(), 1))
+}
+
+// drawStar draws the star with its top left corner at a point.
+func (p painter) drawStar(at image.Point) {
+	if p.starLine.A > 0 {
+		// The same shape, moved a little each way, shows around the edges.
+		mask := image.NewAlpha(p.star.Rect)
+		for i := range mask.Pix {
+			mask.Pix[i] = p.star.Pix[i*4+3]
+		}
+		line := p.scale(starLine)
+		for y := -line; y <= line; y += line {
+			for x := -line; x <= line; x += line {
+				p.Shape(at.Add(image.Pt(x, y)), mask, p.starLine)
+			}
+		}
+	}
+	p.Image(at, p.star)
 }
 
 // lines returns some lines in a box, in the middle of its height.
@@ -152,6 +179,9 @@ func (p painter) side(s side, line image.Rectangle) (end int) {
 	chip.Min.Y += (line.Dy() - p.scale(chipHeight)) / 2
 	chip.Max.Y = chip.Min.Y + p.scale(chipHeight)
 	p.chip(s.team, chip, col)
+	if s.score == "" {
+		return chip.Max.X
+	}
 
 	// The digits are written one by one, because the font's aren't all as wide
 	// and the scores would move sideways as they change.
@@ -189,8 +219,8 @@ func (p painter) chip(abbr string, box image.Rectangle, col color.NRGBA) {
 }
 
 // status writes the clock and so on at the right of a tile, above the network if
-// there is one. What's at the left ends at leftEnd.
-func (p painter) status(t tile, inside image.Rectangle, leftEnd int) {
+// there is one, and returns where they start. What's at the left ends at leftEnd.
+func (p painter) status(t tile, inside image.Rectangle, leftEnd int) (start int) {
 	network := t.network
 	if room := inside.Max.X - leftEnd - p.scale(networkMargin); p.TextSize(p.fonts.small, network).X > room {
 		network, _, _ = strings.Cut(network, "/") // only the first one
@@ -201,10 +231,12 @@ func (p painter) status(t tile, inside image.Rectangle, leftEnd int) {
 	}
 	lines := p.lines(inside, count, statusHeight)
 
+	start = inside.Max.X - p.TextSize(p.fonts.small, t.status).X
 	switch t.kind {
 	case liveTile:
 		tag := lines[0]
 		tag.Min.X = tag.Max.X - p.TextSize(p.fonts.tag, t.status).X - 2*p.scale(tagPad)
+		start = tag.Min.X
 		p.box(tag, tagRadius, tagFill)
 		p.write(p.fonts.tag, tag, 1, t.status, tagText)
 	case upcomingTile:
@@ -213,12 +245,10 @@ func (p painter) status(t tile, inside image.Rectangle, leftEnd int) {
 		p.write(p.fonts.small, lines[0], 2, t.status, p.dim)
 	}
 	if network != "" {
-		col := p.text
-		if network == games.LeaguePass {
-			col = p.dim
-		}
-		p.write(p.fonts.small, lines[1], 2, network, col)
+		p.write(p.fonts.small, lines[1], 2, network, p.dim)
+		start = min(start, inside.Max.X-p.TextSize(p.fonts.small, network).X)
 	}
+	return start
 }
 
 // write writes text in a box; see textIn.

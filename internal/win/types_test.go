@@ -84,6 +84,23 @@ func TestShape(t *testing.T) {
 	}
 }
 
+func TestImage(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	img.SetNRGBA(0, 0, color.NRGBA{R: 1, G: 2, B: 3, A: 255})
+	img.SetNRGBA(1, 0, color.NRGBA{R: 200, A: 51})
+	var got []byte
+	if err := drawPicture(image.Pt(2, 1), func(c Canvas) {
+		c.Fill(color.NRGBA{R: 100, G: 100, B: 100, A: 255})
+		c.Image(image.Pt(0, 0), img)
+		c.Image(image.Pt(5, 5), img) // outside, which is left out
+	}, func(c Canvas) { got = slices.Clone(c.pixels) }); err != nil {
+		t.Fatal(err)
+	}
+	if want := []byte{3, 2, 1, 255, 80, 80, 120, 255}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestText(t *testing.T) {
 	font, err := NewFont("Segoe UI", 400, 20)
 	if err != nil {

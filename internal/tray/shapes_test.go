@@ -20,15 +20,11 @@ func TestShapes(t *testing.T) {
 		if at(outline, 0, 0) != 0 || at(outline, 1, middle) != 255 || at(outline, 2, middle) != 0 || at(outline, middle, middle) != 0 {
 			t.Errorf("outline of %d isn't 2 wide", size)
 		}
-		star := shape{kind: starShape, size: full}
-		if at(star, 0, 0) != 0 || at(star, middle, middle) != 255 || at(star, middle, size-1) != 0 {
-			t.Errorf("star of %d: corner %d, middle %d, between its feet %d", size, at(star, 0, 0), at(star, middle, middle), at(star, middle, size-1))
-		}
 		arrow := shape{kind: arrowShape, size: full}
 		if at(arrow, 0, 0) != 0 || at(arrow, 0, size-1) != 0 || at(arrow, size-2, middle) != 255 {
 			t.Errorf("arrow of %d doesn't point left", size)
 		}
-		for _, s := range []shape{box, outline, star, arrow} {
+		for _, s := range []shape{box, outline, arrow} {
 			mask, soft := kept.mask(s), 0
 			if mask.Bounds() != (image.Rectangle{Max: full}) {
 				t.Errorf("%+v: got %v", s, mask.Bounds())
@@ -43,7 +39,7 @@ func TestShapes(t *testing.T) {
 			}
 		}
 	}
-	if len(kept) != 5*4 {
-		t.Errorf("kept %d shapes, want 20", len(kept))
+	if len(kept) != 5*3 {
+		t.Errorf("kept %d shapes, want 15", len(kept))
 	}
 }

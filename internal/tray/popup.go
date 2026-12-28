@@ -5,6 +5,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/RyanDBurke/tray-young/internal/art"
 	"github.com/RyanDBurke/tray-young/internal/refresh"
 	"github.com/RyanDBurke/tray-young/internal/win"
 )
@@ -27,6 +28,7 @@ type popup struct {
 	dpi        int
 	fonts      fonts
 	shapes     shapes
+	star       *image.NRGBA
 	light      bool
 	day        whichDay
 	ticksOff   int // how many timer ticks in a row the mouse has been elsewhere
@@ -60,7 +62,7 @@ func (p *popup) openAt(icon image.Rectangle, byKeyboard bool) error {
 	}
 	p.open, p.byKeyboard, p.front = true, byKeyboard, windows.GetForegroundWindow()
 	p.icon, p.work, p.dpi, p.light = icon, work, dpi, win.LightApps()
-	p.fonts, p.shapes = fonts, shapes{}
+	p.fonts, p.shapes, p.star = fonts, shapes{}, art.Star(scale(starSize, dpi))
 	p.day, p.ticksOff = today, 0
 	return nil
 }
@@ -69,8 +71,7 @@ func (p *popup) openAt(icon image.Rectangle, byKeyboard bool) error {
 func (p *popup) update(scores *refresh.Scores, teams []string) error {
 	gap := scale(screenGap, p.dpi)
 	rows := roomForRows(p.work.Dy()-2*gap, p.dpi)
-	v := popupView(scoresOf(scores, p.day), p.day, clockText, teams)
-	v.tiles = cutTiles(v.tiles, rows)
+	v := popupView(scoresOf(scores, p.day), p.day, clockText, teams).fit(rows)
 	if v.equal(p.view) && p.day == p.drawn {
 		return nil // nothing to redraw
 	}
@@ -87,7 +88,7 @@ func (p *popup) close() {
 	}
 	win.HidePopup(p.hwnd)
 	p.fonts.delete()
-	p.fonts, p.shapes = fonts{}, nil
+	p.fonts, p.shapes, p.star = fonts{}, nil, nil
 	p.open, p.view, p.layout, p.at = false, view{}, layout{}, image.Rectangle{}
 }
 
@@ -146,5 +147,5 @@ func (p *popup) draw(c win.Canvas) {
 	if p.light {
 		colors = lightPalette
 	}
-	painter{Canvas: c, palette: colors, fonts: p.fonts, shapes: p.shapes, dpi: p.dpi}.draw(p.view, p.layout, p.day)
+	painter{Canvas: c, palette: colors, fonts: p.fonts, shapes: p.shapes, star: p.star, dpi: p.dpi}.draw(p.view, p.layout, p.day)
 }
