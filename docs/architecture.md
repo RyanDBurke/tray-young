@@ -22,6 +22,7 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 - **ESPN's scoreboard feed** (#2). It needs no API key and has the teams, scores, clock, tip-off times and team colors. It's unofficial and can change without notice, so only the `espn` package knows its format.
 - **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern. Last night's games stay available until today's first tip-off.
 - **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback.
+- **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
 
 ## Layout
@@ -80,5 +81,6 @@ tray-young/
 
 - Keep code that touches real windows thin, and move the logic around it into plain functions with tests. Prefer table-driven tests.
 - Tests never use the network.
-- `build.ps1` and CI run the same checks: `gofmt`, `go vet`, `staticcheck`, `go test`, then a build. Change both together.
+- `build.ps1` and CI run the same checks: `gofmt`, `go vet`, `staticcheck`, `go test`, then builds for x64 and ARM64. Change both together.
+- CI keeps each build's exes for 7 days (`tray-young-x64` and `tray-young-arm64`), for trying a change on another PC.
 - CI has a read-only token, and its actions are pinned to full commit SHAs.
