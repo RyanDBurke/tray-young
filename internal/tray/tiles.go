@@ -73,7 +73,7 @@ type tileKind int
 const (
 	overTile     tileKind = iota // faintly outlined: final, postponed or canceled
 	upcomingTile                 // outlined
-	liveTile                     // filled, with a tag around the clock
+	liveTile                     // filled, with the clearest outline
 )
 
 // popupView is what the popup says about a day, given what's known about it.

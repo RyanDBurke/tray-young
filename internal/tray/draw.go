@@ -13,8 +13,7 @@ import (
 const (
 	tilePad       = 8 // left and right
 	tileRadius    = 5
-	mineLine      = 2  // around a game of the user's teams
-	tileLine      = 1  // around any other that isn't live
+	tileLine      = 1  // around it
 	sideHeight    = 19 // a team's line
 	statusHeight  = 17 // the status, and the network
 	lineGap       = 2  // between two lines
@@ -29,8 +28,6 @@ const (
 	starSize      = 14 // its width
 	starLine      = 1  // around it, if it has an outline
 	starGap       = 2  // the least between the teams and the star
-	tagPad        = 5  // left and right of the clock
-	tagRadius     = 3
 	pickerRadius  = 6
 	dayRadius     = 4
 	networkMargin = 2 // the least between a network and what's left of it
@@ -43,6 +40,7 @@ type palette struct {
 	fill            color.NRGBA // of a live game and the day selector
 	upcoming        color.NRGBA // of an upcoming game
 	over            color.NRGBA // of one that's over, which is fainter
+	quit            color.NRGBA // Quit app's text
 	starLine        color.NRGBA // around the star, which is yellow and hard to see on white
 	chipLine        color.NRGBA // so that a black team shows on a dark popup
 }
@@ -50,18 +48,28 @@ type palette struct {
 var (
 	darkPalette = palette{
 		back: hex(0x12161C), text: hex(0xFFFFFF), dim: hex(0xA3ACB8),
-		fill: hex(0x232A34), upcoming: hex(0x5F6B7C), over: hex(0x343D4A), chipLine: color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0x66},
+		fill: hex(0x232A34), upcoming: hex(0x5F6B7C), over: hex(0x343D4A), quit: hex(0xFF7B72), chipLine: color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0x66},
 	}
 	lightPalette = palette{
 		back: hex(0xFFFFFF), text: hex(0x12161C), dim: hex(0x5A6370),
-		fill: hex(0xE9EDF2), upcoming: hex(0x8A94A2), over: hex(0xCBD2DB), chipLine: color.NRGBA{A: 0x40},
+		fill: hex(0xE9EDF2), upcoming: hex(0x8A94A2), over: hex(0xCBD2DB), quit: hex(0xC62828), chipLine: color.NRGBA{A: 0x40},
 		starLine: hex(0x12161C),
 	}
 
-	// The tag around a live game's clock is the same in both.
-	tagFill, tagText = hex(0xF07826), hex(0x1A0D04)
-	black, white     = hex(0x000000), hex(0xFFFFFF)
+	black, white = hex(0x000000), hex(0xFFFFFF)
 )
+
+// outlineOf is the color around a kind of tile. Whose game it is makes no
+// difference, so that only live games have the clearest one.
+func (p palette) outlineOf(kind tileKind) color.NRGBA {
+	switch kind {
+	case liveTile:
+		return p.text
+	case upcomingTile:
+		return p.upcoming
+	}
+	return p.over
+}
 
 func hex(c uint32) color.NRGBA {
 	return color.NRGBA{R: uint8(c >> 16), G: uint8(c >> 8), B: uint8(c), A: 0xFF}
@@ -113,14 +121,7 @@ func (p painter) tile(t tile, box image.Rectangle) {
 	if t.kind == liveTile {
 		p.box(box, tileRadius, p.fill)
 	}
-	switch {
-	case t.mine:
-		p.outline(box, tileRadius, mineLine, p.text)
-	case t.kind == upcomingTile:
-		p.outline(box, tileRadius, tileLine, p.upcoming)
-	case t.kind == overTile:
-		p.outline(box, tileRadius, tileLine, p.over)
-	}
+	p.outline(box, tileRadius, tileLine, p.outlineOf(t.kind))
 
 	inside := box
 	inside.Min.X += p.scale(tilePad)
@@ -236,18 +237,11 @@ func (p painter) status(t tile, inside image.Rectangle, leftEnd int) (start int)
 	lines := p.lines(inside, count, statusHeight)
 
 	start = inside.Max.X - p.TextSize(p.fonts.small, t.status).X
-	switch t.kind {
-	case liveTile:
-		tag := lines[0]
-		tag.Min.X = tag.Max.X - p.TextSize(p.fonts.tag, t.status).X - 2*p.scale(tagPad)
-		start = tag.Min.X
-		p.box(tag, tagRadius, tagFill)
-		p.write(p.fonts.tag, tag, 1, t.status, tagText)
-	case upcomingTile:
-		p.write(p.fonts.small, lines[0], 2, t.status, p.text)
-	default:
-		p.write(p.fonts.small, lines[0], 2, t.status, p.dim)
+	col := p.text
+	if t.kind == overTile {
+		col = p.dim
 	}
+	p.write(p.fonts.small, lines[0], 2, t.status, col)
 	if network != "" {
 		p.write(p.fonts.small, lines[1], 2, network, p.dim)
 		start = min(start, inside.Max.X-p.TextSize(p.fonts.small, network).X)

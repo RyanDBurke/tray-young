@@ -25,7 +25,8 @@ func TestColors(t *testing.T) {
 			{"dimmed text", p.dim, p.back, 4.5},
 			{"dimmed text on a live game", p.dim, p.fill, 4.5},
 			{"the outline of an upcoming game", p.upcoming, p.back, 3},
-			{"the clock", tagText, tagFill, 4.5},
+			{"the outline of a live game", p.outlineOf(liveTile), p.back, 3},
+			{"Quit app", p.quit, p.fill, 4.5},
 			{"See games", p.back, p.text, 4.5},
 			{"Clear teams, when there are none", p.dim, p.fill, 4.5},
 		} {
@@ -41,6 +42,9 @@ func TestColors(t *testing.T) {
 			}
 		} else if contrast(edge, p.back) < 3 || contrast(edge, yellow) < 3 {
 			t.Errorf("%s: the star's outline doesn't stand out", name)
+		}
+		if live, clear := contrast(p.outlineOf(liveTile), p.back), contrast(p.outlineOf(upcomingTile), p.back); clear >= live*2/3 {
+			t.Errorf("%s: the outline of an upcoming game is %.2f, too close to a live one's %.2f", name, clear, live)
 		}
 		if clear, faint := contrast(p.upcoming, p.back), contrast(p.over, p.back); faint >= clear*2/3 {
 			t.Errorf("%s: the outline of a game that's over is %.2f, too close to an upcoming one's %.2f", name, faint, clear)
@@ -89,10 +93,7 @@ func TestTextFits(t *testing.T) {
 			for _, team := range games.Teams {
 				fits(f.small, team.Abbr, s(chipWidth)-2)
 			}
-			for _, clock := range []string{"Halftime", "End 2OT", "Q3 12:00", "2OT 4:44"} {
-				fits(f.tag, clock, room-2*s(tagPad))
-			}
-			for _, text := range []string{"10:30 PM", "Final/2OT", "Postponed", "Canceled", games.LeaguePass, "Prime Video", "ABC/ESPN"} {
+			for _, text := range []string{"Halftime", "End 2OT", "Q3 12:00", "2OT 4:44", "10:30 PM", "Final/2OT", "Postponed", "Canceled", games.LeaguePass, "Prime Video", "ABC/ESPN"} {
 				fits(f.small, text, room)
 			}
 			days, buttons := layOut(view{}, false, dpi).days, layOutMenu(dpi).items
@@ -119,7 +120,7 @@ func TestTextFits(t *testing.T) {
 }
 
 // Windows uses another font, without a word, when it doesn't know a name.
-func TestFontNames(t *testing.T) {
+func TestFontName(t *testing.T) {
 	f, err := makeFonts(192)
 	if err != nil {
 		t.Fatal(err)
@@ -132,18 +133,12 @@ func TestFontNames(t *testing.T) {
 		}
 		return width
 	}
-	for _, tt := range []struct {
-		name   string
-		font   win.Font
-		weight int
-	}{{semiBoldName, f.small, 600}, {boldName, f.tag, 700}} {
-		other, err := win.NewFont("No such font", tt.weight, scale(14, 192))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer other.Delete()
-		if got, not := width(tt.font), width(other); got >= not {
-			t.Errorf("%s: the text is %d wide, and %d in a font that isn't condensed", tt.name, got, not)
-		}
+	other, err := win.NewFont("No such font", fontWeight, scale(14, 192))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Delete()
+	if got, not := width(f.small), width(other); got >= not {
+		t.Errorf("%s: the text is %d wide, and %d in a font that isn't condensed", fontName, got, not)
 	}
 }

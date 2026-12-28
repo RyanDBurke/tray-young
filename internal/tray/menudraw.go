@@ -11,6 +11,7 @@ import (
 
 // Sizes in the menu at 100% scaling, in pixels.
 const (
+	mineLine     = 2  // around the user's teams
 	rowPad       = 10 // left and right in the Start with Windows row
 	switchWidth  = 30
 	switchHeight = 16
@@ -42,14 +43,14 @@ func (p painter) menu(l menuLayout, teams []string, lit menuItem) {
 		clearColor = p.dim
 	}
 	p.menuButton("Clear teams", l.items[clearItem], clearColor, lit == clearItem)
-	p.menuButton("Quit app", l.items[quitItem], p.text, lit == quitItem)
+	p.menuButton("Quit app", l.items[quitItem], p.quit, lit == quitItem)
 	// See games is what most people want next, so it looks like the popup's
 	// chosen day.
 	p.box(l.items[gamesItem], dayRadius, p.text)
 	p.menuButton("See games", l.items[gamesItem], p.back, lit == gamesItem)
 }
 
-// menuTeam draws a team. The user's have a border and a star, like their games in
+// menuTeam draws a team. The user's have a border, and a star like their games in
 // the popup.
 func (p painter) menuTeam(abbr string, box image.Rectangle, teams []string, lit bool) {
 	mine := slices.Contains(teams, abbr)
