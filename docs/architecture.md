@@ -20,7 +20,7 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 - **Code from Blip is copied, not imported.** Go doesn't let one module import another's `internal/` packages, and a shared library isn't worth maintaining for two apps. Copy only what's used.
 - **Scores are roughly current, not live.** One request a minute during games is enough, and almost none are needed otherwise (#4).
 - **ESPN's scoreboard feed** (#2). It needs no API key and has the teams, scores, clock, tip-off times and team colors. It's unofficial and can change without notice, so only the `espn` package knows its format.
-- **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern. Last night's games stay available until today's first tip-off.
+- **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern. Last night's games stay available until today's first tip-off, or all day if there are no games.
 - **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback.
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
@@ -32,11 +32,11 @@ tray-young/
 ├── cmd/tray-young/      the program; main.go stays thin
 ├── internal/            everything else
 │   ├── espn/            fetch and parse the scoreboard (#2)
-│   ├── games/           the Game type, which games are today's, their order (#3)
+│   ├── games/           the Game type, which games are today's (#3), their order (#6)
 │   ├── refresh/         when to fetch next; keeps the last good scores (#4)
 │   ├── tray/            icon, menu, popup, message loop (#5 to #8)
 │   ├── settings/        the user's team and other choices (#8)
-│   └── win/             Windows API calls missing from x/sys/windows (#5)
+│   └── win/             Windows API calls missing from x/sys/windows
 ├── docs/
 ├── build.ps1            local checks and build
 └── .github/workflows/   the same checks for every pull request
@@ -67,8 +67,11 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 
 ## Time
 
-- Store times in UTC. Convert to Eastern only to work out the game day, and to local time only to show it (#3).
-- Import `time/tzdata`, because Windows doesn't include the time zone data Go needs (#3).
+- Store times in UTC. Convert to Eastern only to work out the game day, and to local time only to show it.
+- `games.Day` is the only place that decides which date is today's. It compares the hour on the clock in New York, so it's right on the nights the clocks change.
+- "First tip-off" is the scheduled time, or a game being live or final if that comes first. Postponed and canceled games don't count, nor do ones without a time yet.
+- `games` imports `time/tzdata`, because Windows doesn't include the time zone data Go needs. It adds about 400 KB to the exe.
+- **Don't use `time.Local`.** Go reads the computer's time zone once, at startup, and the app can run for weeks. `win.LocalZone` asks Windows each time. `win.Uses24Hour` does the same for the 12 or 24-hour format.
 - Logic that depends on the time takes it as an argument instead of calling `time.Now()`, so tests can set it.
 
 ## Windows
@@ -79,7 +82,7 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 
 ## Dependencies
 
-- The Go standard library, plus `golang.org/x/sys` once the tray needs it (#5). Any other module needs a reason written here.
+- The Go standard library, plus `golang.org/x/sys` for calling Windows. Any other module needs a reason written here.
 - **No cgo**, so building needs no C compiler.
 - **staticcheck** catches bugs and dead code that `go vet` misses. It's a `tool` in `go.mod`, so everyone runs the same version, and it's never part of the exe. Its own dependencies are the `// indirect` lines.
 

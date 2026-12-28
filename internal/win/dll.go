@@ -1,0 +1,22 @@
+// Package win has the Windows API calls that golang.org/x/sys/windows doesn't.
+package win
+
+import (
+	"fmt"
+
+	"golang.org/x/sys/windows"
+)
+
+// NewLazySystemDLL loads DLLs only from the Windows System32 folder, never from
+// the current folder, so a planted DLL can't be picked up.
+var kernel32 = windows.NewLazySystemDLL("kernel32.dll")
+
+// callErr turns the error from a failed proc.Call into a Go error that names
+// the function. proc.Call always returns a non-nil error value, so callers
+// only use this after the return value has signaled failure.
+func callErr(name string, err error) error {
+	if errno, ok := err.(windows.Errno); ok && errno == 0 {
+		return fmt.Errorf("%s failed", name)
+	}
+	return fmt.Errorf("%s: %w", name, err)
+}
