@@ -78,16 +78,49 @@ func TestSorted(t *testing.T) {
 		game("late live", Live, late), game("live 1", Live, early), game("live 2", Live, early),
 	}
 	before := slices.Clone(list)
+	usual := []string{"live 1", "live 2", "late live", "early", "late", "tbd", "final", "postponed", "canceled"}
+	// A team's game comes first in any state, and the rest stay in order.
+	for _, team := range append([]string{"not playing"}, usual...) {
+		want := usual
+		if i := slices.Index(usual, team); i >= 0 {
+			want = append([]string{team}, slices.Delete(slices.Clone(usual), i, i+1)...)
+		}
+		var got []string
+		for _, g := range Sorted(list, []string{team}) {
+			got = append(got, g.Home.Abbr)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("team %q:\ngot  %q\nwant %q", team, got, want)
+		}
+	}
+	// More teams' games keep the usual order, whatever order the teams are in.
 	var got []string
-	for _, g := range Sorted(list) {
+	for _, g := range Sorted(list, []string{"postponed", "late", "live 2"}) {
 		got = append(got, g.Home.Abbr)
 	}
-	want := []string{"live 1", "live 2", "late live", "early", "late", "tbd", "final", "postponed", "canceled"}
-	if !slices.Equal(got, want) {
-		t.Errorf("got  %q\nwant %q", got, want)
+	if want := []string{"live 2", "late", "postponed", "live 1", "late live", "early", "tbd", "final", "canceled"}; !slices.Equal(got, want) {
+		t.Errorf("three teams:\ngot  %q\nwant %q", got, want)
+	}
+	if got := Sorted(list, nil)[0].Home.Abbr; got != "live 1" {
+		t.Errorf("no teams: got %q first", got)
 	}
 	if !slices.Equal(list, before) {
 		t.Error("changed the list it was given")
+	}
+}
+
+func TestHasAny(t *testing.T) {
+	g := Game{Away: Team{Abbr: "LAL"}, Home: Team{Abbr: "PHX"}}
+	tests := []struct {
+		teams []string
+		want  bool
+	}{
+		{nil, false}, {[]string{"BOS"}, false}, {[]string{"LAL"}, true}, {[]string{"BOS", "PHX"}, true}, {[]string{"PHX", "LAL"}, true},
+	}
+	for _, tt := range tests {
+		if got := g.HasAny(tt.teams); got != tt.want {
+			t.Errorf("%q: got %v, want %v", tt.teams, got, tt.want)
+		}
 	}
 }
 

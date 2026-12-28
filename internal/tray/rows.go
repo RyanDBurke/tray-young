@@ -24,11 +24,13 @@ type row struct {
 	text  string // if set, the line is only this
 	cells [columns]string
 	dim   bool
+	mine  bool // one of the user's teams is playing
 }
 
 // popupRows is what the popup says: today's part, and last night's games, which
-// go below it. s is nil until the first refresh is done.
-func popupRows(s *refresh.Scores, now time.Time, clock func(time.Time) string) (today, lastNight []row) {
+// go below it. s is nil until the first refresh is done. teams are the
+// user's. Their games come first in both.
+func popupRows(s *refresh.Scores, now time.Time, clock func(time.Time) string, teams []string) (today, lastNight []row) {
 	if s == nil {
 		return []row{{text: "Getting scores…"}}, nil
 	}
@@ -58,12 +60,12 @@ func popupRows(s *refresh.Scores, now time.Time, clock func(time.Time) string) (
 	if s.TodayKnown && len(s.Today) == 0 {
 		say("No games today")
 	}
-	for _, g := range games.Sorted(s.Today) {
-		today = append(today, gameRow(g, clock))
+	for _, g := range games.Sorted(s.Today, teams) {
+		today = append(today, gameRow(g, clock, teams))
 	}
 	if showLastNight {
-		for _, g := range games.Sorted(s.LastNight) {
-			r := gameRow(g, clock)
+		for _, g := range games.Sorted(s.LastNight, teams) {
+			r := gameRow(g, clock, teams)
 			r.dim = true
 			lastNight = append(lastNight, r)
 		}
@@ -71,8 +73,8 @@ func popupRows(s *refresh.Scores, now time.Time, clock func(time.Time) string) (
 	return today, lastNight
 }
 
-func gameRow(g games.Game, clock func(time.Time) string) row {
-	var r row
+func gameRow(g games.Game, clock func(time.Time) string, teams []string) row {
+	r := row{mine: g.HasAny(teams)}
 	r.cells[colAway], r.cells[colHome] = g.Away.Abbr, g.Home.Abbr
 	if g.State == games.Live || g.State == games.Final {
 		r.cells[colAwayScore], r.cells[colHomeScore] = strconv.Itoa(g.AwayScore), strconv.Itoa(g.HomeScore)

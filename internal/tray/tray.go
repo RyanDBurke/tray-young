@@ -14,6 +14,7 @@ import (
 	"github.com/RyanDBurke/tray-young/internal/art"
 	"github.com/RyanDBurke/tray-young/internal/games"
 	"github.com/RyanDBurke/tray-young/internal/refresh"
+	"github.com/RyanDBurke/tray-young/internal/settings"
 	"github.com/RyanDBurke/tray-young/internal/win"
 )
 
@@ -35,8 +36,6 @@ const (
 	popupInterval = 100 // milliseconds
 
 	iconID = 1
-
-	menuQuit = 1 // a menu item's ID
 )
 
 // look is everything that decides what the icon's picture is.
@@ -50,6 +49,7 @@ type look struct {
 type tray struct {
 	hwnd   windows.HWND
 	latest atomic.Pointer[refresh.Scores] // nil until the first refresh is done
+	teams  []string                       // the user's, by their abbreviations
 
 	added    bool // the icon is in the tray
 	icon     windows.Handle
@@ -75,7 +75,7 @@ func Run(watch func(publish func(refresh.Scores))) error {
 	// Must come before any window. If it fails, the icon is only blurrier.
 	_ = win.SetPerMonitorDPIAware()
 
-	t := &tray{pinTries: pinTries}
+	t := &tray{pinTries: pinTries, teams: realTeams(settings.Teams())}
 	if err := t.createWindow(); err != nil {
 		return err
 	}
@@ -207,7 +207,7 @@ func (t *tray) update() {
 	now := time.Now()
 	text, on := appName, false
 	if s := t.latest.Load(); s != nil {
-		text, on = summary(*s, now, clockText), gamesOn(*s, now)
+		text, on = summary(*s, now, clockText, t.teams), gamesOn(*s, now)
 	}
 	t.draw(look{gamesOn: on, size: win.TrayIconSize(), lightTaskbar: win.LightTaskbar()})
 
@@ -266,7 +266,7 @@ func (t *tray) showPopup() {
 		t.closePopup()
 		return
 	}
-	err = t.popup.show(icon, t.latest.Load())
+	err = t.popup.show(icon, t.latest.Load(), t.teams)
 	if err == nil {
 		// Without the timer, nothing might close it.
 		err = win.SetTimer(t.hwnd, popupTimer, popupInterval)
@@ -333,38 +333,6 @@ func (t *tray) remove() {
 // data is what tells Windows which icon is meant.
 func (t *tray) data() win.NOTIFYICONDATAW {
 	return win.NOTIFYICONDATAW{Hwnd: t.hwnd, UID: iconID}
-}
-
-// showMenu shows the menu at the mouse pointer and does what's picked.
-func (t *tray) showMenu() {
-	t.closePopup()
-	t.menuOpen = true
-	defer func() { t.menuOpen = false }()
-
-	menu, err := win.CreatePopupMenu()
-	if err != nil {
-		return
-	}
-	defer win.DestroyMenu(menu)
-	if win.AppendMenu(menu, win.MF_STRING, menuQuit, "Quit") != nil {
-		return
-	}
-	at, err := win.GetCursorPos()
-	if err != nil {
-		return
-	}
-	_ = win.FollowMenuTheme() // if it fails, the menu is light
-
-	// The menu only closes on a click elsewhere if the window is in front
-	// first, and gets a message afterward.
-	win.SetForegroundWindow(t.hwnd)
-	const flags = win.TPM_RETURNCMD | win.TPM_NONOTIFY | win.TPM_RIGHTBUTTON | win.TPM_BOTTOMALIGN
-	picked := win.TrackPopupMenu(menu, flags, at, t.hwnd)
-	win.PostMessage(t.hwnd, win.WM_NULL, 0, 0)
-
-	if picked == menuQuit {
-		win.DestroyWindow(t.hwnd)
-	}
 }
 
 // clockText is a time of day in the computer's time zone and format.

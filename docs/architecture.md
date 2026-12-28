@@ -23,6 +23,7 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 - **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern. Last night's games stay available until today's first tip-off, or all day if there are no games.
 - **The icon has two looks** (#5): an orange basketball while a game is on, and its gray outline otherwise. The text says the rest, such as how many games are later.
 - **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback. For now it looks like a Windows menu; #15 gives it its own look.
+- **The 30 teams and their colors are built in** (#8), in `games.Teams`. The menu needs them without a connection, and a test checks that each color can be read. ESPN's own colors change now and then.
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
 
@@ -33,11 +34,12 @@ tray-young/
 ├── cmd/tray-young/      the program; main.go stays thin
 ├── internal/            everything else
 │   ├── espn/            fetch and parse the scoreboard (#2)
-│   ├── games/           the Game type, which games are today's (#3), their order (#6)
+│   ├── games/           the Game type, which games are today's (#3), their order (#6),
+│   │                    the 30 teams and their colors (#8)
 │   ├── refresh/         when to fetch next; keeps the last good scores (#4)
 │   ├── art/             the basketball drawing, at any size
-│   ├── tray/            icon and menu (#5), popup (#6, #7), team menu (#8)
-│   ├── settings/        the user's team and other choices (#8)
+│   ├── tray/            icon and menu (#5), popup (#6, #19), team menu (#8)
+│   ├── settings/        what the user has chosen: their teams (#8)
 │   └── win/             Windows API calls missing from x/sys/windows
 ├── tools/appicon/       developer tool: makes the exe's icon (#5)
 ├── docs/
@@ -51,7 +53,7 @@ tray-young/
 
 ## Network
 
-- **ESPN's scoreboard is the only thing the app contacts.** Requests carry nothing about the user, including their team.
+- **ESPN's scoreboard is the only thing the app contacts.** Requests carry nothing about the user, including their teams.
 - Every request has a timeout, and none runs on the tray's thread.
 - Treat every response as untrusted: a missing or odd field must never crash the app (#2).
 
@@ -102,6 +104,8 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 - **Explorer restarting** empties the tray. It then broadcasts `TaskbarCreated`, and the icon is added again. Only top-level windows get that, so the hidden window is one.
 - **The icon is pinned outside the `^` overflow area once**, by setting `IsPromoted` where Windows records the icon (`HKCU\Control Panel\NotifyIconSettings`). That's undocumented, so if it stops working the icon just starts in the overflow. The pinned exe's path is kept in `HKCU\Software\TrayYoung`, so a user's later choice sticks, and an exe that has moved, which Windows takes for a new one, is pinned again.
 - **The first text is the app's name.** Windows gives screen readers an icon's first text and its current one together, as in "Tray Young 2 live, 1 final".
+- **Its text starts with today's games of the user's teams**: "LAL 88, PHX 91, Q3 4:44. 2 live, 1 final". Windows allows 127 characters, so teams are abbreviated, and games that don't fit are left out.
+- **The My teams menu** has two columns, so that it fits on the screen. Picking a team adds or removes it, and None removes them all. Windows closes the menu after each pick; #20 gives it its own look.
 - **Dark menus** use functions in `uxtheme.dll` that aren't documented. If they're missing, the menu is light.
 - **One copy at a time**, by the mutex `Local\TrayYoung`. A second one exits without a word.
 
@@ -109,13 +113,23 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 
 `internal/tray` has it in three parts: `rows.go` decides what it says, `place.go` its size and position, and `popup.go` is the window. Only the last one calls Windows.
 
-- **Order:** live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). What's wrong, such as old scores, is said above them.
+- **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). Last night's list has the same order. What's wrong, such as old scores, is said above them.
+- **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. A team that isn't one of the 30 is plain text.
+- **A game of the user's teams** has a ring around its row and a star, so it doesn't depend on color.
 - **It has to fit on the screen.** With many rows they move closer together. If that's not enough, last night's list ends in "+N more". Today's is never cut. The busiest two days in a row of the 2026-27 season have 20 games, which fit a 1080p screen at 200% scaling.
 - **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup never takes the focus.
 - **Closing:** `NIN_POPUPCLOSE` says when, but Windows 11 doesn't always send it. So a timer that only runs while the popup is open also checks that the mouse is still on the icon or, for the keyboard, that the same window is in front.
 - **No flicker:** it's drawn out of sight and copied to the window in one step, and only when a row has changed.
 - **It follows** the menu font, the taskbar's scaling and the light or dark setting for apps, which menus use too. The taskbar's own color is a separate setting.
 - **If it can't be made or shown**, the icon gets `NIF_SHOWTIP` back, and Windows shows the summary.
+
+## Settings
+
+`internal/settings` keeps them in the registry, in `HKCU\Software\TrayYoung` (#8).
+
+- **`Teams`** has the abbreviations of the user's teams, as in `BOS,OKC`. Ones that aren't among the 30 are ignored. If it's missing or empty, there are none.
+- **If saving fails**, the choice lasts until the app quits.
+- Tests use a key of their own, never the user's.
 
 ## Dependencies
 

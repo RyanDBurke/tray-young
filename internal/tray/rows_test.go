@@ -11,12 +11,16 @@ import (
 	"github.com/RyanDBurke/tray-young/internal/refresh"
 )
 
-// lines is the rows as text, for comparing. Dimmed ones are in parentheses.
+// lines is the rows as text, for comparing. Dimmed ones are in parentheses, and
+// those of the user's teams start with a star.
 func lines(rows []row) (out []string) {
 	for _, r := range rows {
 		s := r.text
 		if s == "" {
 			s = strings.Join(r.cells[:], "|")
+		}
+		if r.mine {
+			s = star + s
 		}
 		if r.dim {
 			s = "(" + s + ")"
@@ -75,7 +79,7 @@ func TestPopupRows(t *testing.T) {
 	clock := func(t time.Time) string { return games.ClockText(t, time.UTC, false) }
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotToday, gotLastNight := popupRows(&tt.scores, now, clock)
+			gotToday, gotLastNight := popupRows(&tt.scores, now, clock, nil)
 			if got := lines(gotToday); !slices.Equal(got, tt.today) {
 				t.Errorf("today: got %q, want %q", got, tt.today)
 			}
@@ -85,7 +89,39 @@ func TestPopupRows(t *testing.T) {
 		})
 	}
 
-	if got, _ := popupRows(nil, now, clock); !slices.Equal(lines(got), []string{"Getting scores…"}) {
+	// The user's teams come first, below what's wrong.
+	all := with(today(off, final, later, live), func(s *refresh.Scores) { s.Err = offline })
+	morning := with(today(later), func(s *refresh.Scores) { s.LastNight = []games.Game{final, old} })
+	teams := []struct {
+		teams            []string
+		scores           refresh.Scores
+		today, lastNight []string
+	}{
+		{[]string{"HOU"}, all, []string{"Scores from 8:00 PM", "★OKC|119|HOU|102|Final", "LAL|88|PHX|91|Q3 4:44", "DEN||UTA||9:00 PM", "MIA||BOS||Postponed"}, nil},
+		{[]string{"MIA"}, all, []string{"Scores from 8:00 PM", "★MIA||BOS||Postponed", "LAL|88|PHX|91|Q3 4:44", "DEN||UTA||9:00 PM", "OKC|119|HOU|102|Final"}, nil},
+		{[]string{"BOS", "HOU", "UTA"}, all, []string{"Scores from 8:00 PM", "★DEN||UTA||9:00 PM", "★OKC|119|HOU|102|Final", "★MIA||BOS||Postponed", "LAL|88|PHX|91|Q3 4:44"}, nil},
+		{[]string{"LAL", "PHX"}, all, []string{"Scores from 8:00 PM", "★LAL|88|PHX|91|Q3 4:44", "DEN||UTA||9:00 PM", "OKC|119|HOU|102|Final", "MIA||BOS||Postponed"}, nil},
+		{[]string{"SAS"}, morning, []string{"DEN||UTA||9:00 PM"}, []string{"(OKC|119|HOU|102|Final)", "(NYK|110|CHI|104|Final/OT)"}},
+		{[]string{"CHI"}, morning, []string{"DEN||UTA||9:00 PM"}, []string{"(★NYK|110|CHI|104|Final/OT)", "(OKC|119|HOU|102|Final)"}},
+	}
+	for _, tt := range teams {
+		gotToday, gotLastNight := popupRows(&tt.scores, now, clock, tt.teams)
+		if got := lines(gotToday); !slices.Equal(got, tt.today) {
+			t.Errorf("%s, today: got %q, want %q", tt.teams, got, tt.today)
+		}
+		if got := lines(gotLastNight); !slices.Equal(got, tt.lastNight) {
+			t.Errorf("%s, last night: got %q, want %q", tt.teams, got, tt.lastNight)
+		}
+	}
+
+	// So it's still there when last night's list is cut short.
+	gotToday, gotLastNight := popupRows(&morning, now, clock, []string{"CHI"})
+	cut, _ := joinRows(gotToday, append(gotLastNight, gotLastNight[1]), 3, 4)
+	if want := []string{"DEN||UTA||9:00 PM", "(Last night)", "(★NYK|110|CHI|104|Final/OT)", "(+2 more)"}; !slices.Equal(lines(cut), want) {
+		t.Errorf("cut short: got %q, want %q", lines(cut), want)
+	}
+
+	if got, _ := popupRows(nil, now, clock, []string{"LAL"}); !slices.Equal(lines(got), []string{"Getting scores…"}) {
 		t.Errorf("before the first refresh: got %q", lines(got))
 	}
 }
