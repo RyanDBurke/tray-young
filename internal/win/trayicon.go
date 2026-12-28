@@ -22,6 +22,11 @@ const (
 	NIF_SHOWTIP = 0x80 // version 4 icons only show their hover text with this
 
 	NOTIFYICON_VERSION_4 = 4
+
+	// Windows sends these instead of showing its hover text, when the icon
+	// doesn't have NIF_SHOWTIP. The keyboard reaching the icon counts too.
+	NIN_POPUPOPEN  = 0x0406
+	NIN_POPUPCLOSE = 0x0407
 )
 
 // NOTIFYICONDATAW describes a tray icon for Shell_NotifyIcon.

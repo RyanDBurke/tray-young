@@ -16,13 +16,13 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 
 ## Decisions
 
-- **Go**, over C#. C# suits Windows apps with rich screens, but this one draws rows of text. Go makes one small exe with no runtime to install, and [Blip](https://github.com/RyanDBurke/blip) already has working Go code for the tray icon and popup. Reconsider if the popup ever needs scrolling, animation or many controls.
-- **Code from Blip is copied, not imported.** Go doesn't let one module import another's `internal/` packages, and a shared library isn't worth maintaining for two apps. Copy only what's used.
+- **Go**, over C#. C# suits Windows apps with rich screens, but this one draws rows of text. Go makes one small exe with no runtime to install. Reconsider if the popup ever needs scrolling, animation or many controls.
+- **Tray Young is its own app.** Its tray icon code started as a copy of what [Blip](https://github.com/RyanDBurke/blip) had (#5), but the popup is new, in code and design (#6). Don't copy more from Blip.
 - **Scores are roughly current, not live.** One request a minute during games is enough, and almost none are needed otherwise (#4).
 - **ESPN's scoreboard feed** (#2). It needs no API key and has the teams, scores, clock, tip-off times and team colors. It's unofficial and can change without notice, so only the `espn` package knows its format.
 - **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern. Last night's games stay available until today's first tip-off, or all day if there are no games.
 - **The icon has two looks** (#5): an orange basketball while a game is on, and its gray outline otherwise. The text says the rest, such as how many games are later.
-- **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback.
+- **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback. For now it looks like a Windows menu; #15 gives it its own look.
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
 
@@ -64,8 +64,8 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 - `status.type.state` is `pre`, `in` or `post`. **A postponed game is `post` with a score of 0-0**, like a final, but `completed` is false.
 - The clock of a finished game can say 12:00, so `Clock` is only set while a game is live.
 - Halftime is `in` with the name `STATUS_HALFTIME`. Overtime is period 5 and up.
-- Some abbreviations differ from the usual ones: GS, NO, NY, SA, UTAH and WSH.
-- A game that can't be read is left out and counted, and the rest are still shown. If none can be read, that's an error.
+- Six abbreviations differ from the usual ones: GS, NO, NY, SA, UTAH and WSH. `espn` changes them, so the rest of the app only sees GSW, NOP, NYK, SAS, UTA and WAS.
+- A game that can't be read is left out and counted, and the rest are still shown. The popup says how many are missing. If none can be read, that's an error.
 - Redirects aren't followed, so the app can't be sent to another site.
 - **Each request makes its own connection.** One can die silently while the computer sleeps, and over HTTP/2, which the feed uses, Go can keep trying to use it.
 
@@ -104,6 +104,18 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 - **The first text is the app's name.** Windows gives screen readers an icon's first text and its current one together, as in "Tray Young 2 live, 1 final".
 - **Dark menus** use functions in `uxtheme.dll` that aren't documented. If they're missing, the menu is light.
 - **One copy at a time**, by the mutex `Local\TrayYoung`. A second one exits without a word.
+
+## The popup
+
+`internal/tray` has it in three parts: `rows.go` decides what it says, `place.go` its size and position, and `popup.go` is the window. Only the last one calls Windows.
+
+- **Order:** live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). What's wrong, such as old scores, is said above them.
+- **It has to fit on the screen.** With many rows they move closer together. If that's not enough, last night's list ends in "+N more". Today's is never cut. The busiest two days in a row of the 2026-27 season have 20 games, which fit a 1080p screen at 200% scaling.
+- **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup never takes the focus.
+- **Closing:** `NIN_POPUPCLOSE` says when, but Windows 11 doesn't always send it. So a timer that only runs while the popup is open also checks that the mouse is still on the icon or, for the keyboard, that the same window is in front.
+- **No flicker:** it's drawn out of sight and copied to the window in one step, and only when a row has changed.
+- **It follows** the menu font, the taskbar's scaling and the light or dark setting for apps, which menus use too. The taskbar's own color is a separate setting.
+- **If it can't be made or shown**, the icon gets `NIF_SHOWTIP` back, and Windows shows the summary.
 
 ## Dependencies
 

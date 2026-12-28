@@ -38,7 +38,7 @@ func TestParseSamples(t *testing.T) {
 		want       games.Game
 	}{
 		{"upcoming", "upcoming.json", 4, 0, games.Game{
-			Away: games.Team{Abbr: "NO", Name: "New Orleans Pelicans"}, Home: games.Team{Abbr: "TOR", Name: "Toronto Raptors"},
+			Away: games.Team{Abbr: "NOP", Name: "New Orleans Pelicans"}, Home: games.Team{Abbr: "TOR", Name: "Toronto Raptors"},
 			State: games.Upcoming, Tipoff: utc("2026-12-29T00:30:00Z"),
 		}},
 		{"live", "live.json", 12, 6, games.Game{
@@ -52,7 +52,7 @@ func TestParseSamples(t *testing.T) {
 			AwayScore: 42, HomeScore: 58, Period: 2, Clock: "0.0", Halftime: true,
 		}},
 		{"final, with a clock of 12:00", "live.json", 12, 3, games.Game{
-			Away: games.Team{Abbr: "BKN", Name: "Brooklyn Nets"}, Home: games.Team{Abbr: "NY", Name: "New York Knicks"},
+			Away: games.Team{Abbr: "BKN", Name: "Brooklyn Nets"}, Home: games.Team{Abbr: "NYK", Name: "New York Knicks"},
 			State: games.Final, Tipoff: utc("2026-12-27T23:00:00Z"),
 			AwayScore: 106, HomeScore: 115, Period: 4,
 		}},
@@ -76,6 +76,18 @@ func TestParseSamples(t *testing.T) {
 				t.Errorf("got  %+v\nwant %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestUsualAbbr(t *testing.T) {
+	tests := map[string]string{
+		"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS", "UTAH": "UTA", "WSH": "WAS",
+		"LAL": "LAL", "STARS": "STARS",
+	}
+	for feed, want := range tests {
+		if got := usualAbbr(feed); got != want {
+			t.Errorf("%s: got %s, want %s", feed, got, want)
+		}
 	}
 }
 

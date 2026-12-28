@@ -2,7 +2,12 @@
 // source the scores come from.
 package games
 
-import "time"
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"time"
+)
 
 // State is where a game is in its life.
 type State int
@@ -21,7 +26,7 @@ const RegulationPeriods = 4
 
 // Team is one side of a game.
 type Team struct {
-	Abbr string // as the source writes it, such as "GS" or "UTAH"
+	Abbr string // the usual 3 letters, such as "GSW"
 	Name string // such as "Golden State Warriors"
 }
 
@@ -60,13 +65,70 @@ func (g Game) Over() bool {
 	return g.State == Final || g.State == Postponed || g.State == Canceled
 }
 
-// TipoffText returns the tip-off time as the user reads it (see ClockText), or
-// "TBD".
-func (g Game) TipoffText(zone *time.Location, hour24 bool) string {
+// StatusText returns where the game is, in a word or two: "Q3 4:44",
+// "Halftime", "Final/OT", or the tip-off time if it hasn't started. clock turns
+// a time into what the user reads, such as "7:30 PM".
+func (g Game) StatusText(clock func(time.Time) string) string {
+	switch g.State {
+	case Live:
+		switch {
+		case g.Halftime:
+			return "Halftime"
+		case g.Period < 1:
+			return "Live"
+		case g.Clock == "":
+			return periodText(g.Period)
+		case g.Clock == "0.0" || g.Clock == "0:00":
+			return "End " + periodText(g.Period)
+		}
+		return periodText(g.Period) + " " + g.Clock
+	case Final:
+		if g.Period > RegulationPeriods {
+			return "Final/" + periodText(g.Period)
+		}
+		return "Final"
+	case Postponed:
+		return "Postponed"
+	case Canceled:
+		return "Canceled"
+	}
 	if g.TipoffTBD {
 		return "TBD"
 	}
-	return ClockText(g.Tipoff, zone, hour24)
+	return clock(g.Tipoff)
+}
+
+// periodText names a period: "Q1" to "Q4", then "OT", "2OT" and so on.
+func periodText(period int) string {
+	switch ot := period - RegulationPeriods; {
+	case ot <= 0:
+		return fmt.Sprintf("Q%d", period)
+	case ot == 1:
+		return "OT"
+	default:
+		return fmt.Sprintf("%dOT", ot)
+	}
+}
+
+// Sorted returns the games in the order to show them, leaving list as it is:
+// live ones first, then upcoming, final, postponed and canceled, each by
+// tip-off time.
+func Sorted(list []Game) []Game {
+	place := map[State]int{Live: 0, Upcoming: 1, Final: 2, Postponed: 3, Canceled: 4}
+	sorted := slices.Clone(list)
+	slices.SortStableFunc(sorted, func(a, b Game) int {
+		if c := cmp.Compare(place[a.State], place[b.State]); c != 0 {
+			return c
+		}
+		if a.TipoffTBD != b.TipoffTBD { // the ones without a time go last
+			if a.TipoffTBD {
+				return 1
+			}
+			return -1
+		}
+		return a.Tipoff.Compare(b.Tipoff)
+	})
+	return sorted
 }
 
 // ClockText returns the time of day as the user reads it, in their time zone

@@ -83,6 +83,8 @@ type fake struct {
 	days  map[string][]games.Game // by date, such as "2026-12-28"
 	err   error
 	asked []string // the dates requested since the last check
+
+	skipped map[string]int // games that couldn't be read, by date
 }
 
 func (f *fake) Games(_ context.Context, day time.Time) ([]games.Game, int, error) {
@@ -91,7 +93,7 @@ func (f *fake) Games(_ context.Context, day time.Time) ([]games.Game, int, error
 	if f.err != nil {
 		return nil, 0, f.err
 	}
-	return f.days[date], 0, nil
+	return f.days[date], f.skipped[date], nil
 }
 
 // check fails the test unless exactly these dates were requested.
@@ -156,6 +158,28 @@ func TestRefreshAfterDaysAway(t *testing.T) {
 	if len(r.scores.LastNight) != 0 {
 		t.Errorf("Sunday's games count as last night's on Tuesday: %+v", r.scores)
 	}
+}
+
+// The counts of games that couldn't be read belong to a day, as the games do.
+func TestRefreshSkipped(t *testing.T) {
+	f := &fake{
+		days:    map[string][]games.Game{sun: in(games.Final, sunTip), mon: in(games.Upcoming, monTip)},
+		skipped: map[string]int{sun: 2, mon: 1},
+	}
+	r := New(f)
+	check := func(when string, today, lastNight int) {
+		t.Helper()
+		r.refresh(t.Context(), at(when))
+		if s := r.scores; s.TodaySkipped != today || s.LastNightSkipped != lastNight {
+			t.Errorf("%s: %d skipped today and %d last night, want %d and %d", when, s.TodaySkipped, s.LastNightSkipped, today, lastNight)
+		}
+	}
+	check("2026-12-27T22:00:00-05:00", 2, 0)
+	check("2026-12-28T09:00:00-05:00", 1, 2) // carried over
+	check("2026-12-30T09:00:00-05:00", 0, 0)
+
+	r = New(f)
+	check("2026-12-28T09:00:00-05:00", 1, 2) // fetched
 }
 
 func TestRefreshFailure(t *testing.T) {

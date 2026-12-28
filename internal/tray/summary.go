@@ -39,7 +39,7 @@ func summary(s refresh.Scores, now time.Time, clock func(time.Time) string) stri
 		parts = append(parts, "no games today")
 	}
 	text := strings.Join(parts, ", ")
-	if s.Err != nil {
+	if s.Err != nil && !s.Updated.IsZero() { // zero if only today's games ever loaded
 		text += " (as of " + clock(s.Updated) + ")"
 	}
 	return strings.ToUpper(text[:1]) + text[1:]

@@ -26,14 +26,20 @@ var (
 const (
 	WM_NULL          = 0x0000
 	WM_DESTROY       = 0x0002
+	WM_PAINT         = 0x000F
 	WM_CLOSE         = 0x0010
+	WM_ERASEBKGND    = 0x0014
 	WM_SETTINGCHANGE = 0x001A // a Windows setting changed, such as light or dark
+	WM_MOUSEACTIVATE = 0x0021
 	WM_CONTEXTMENU   = 0x007B
 	WM_DISPLAYCHANGE = 0x007E
 	WM_TIMER         = 0x0113
 	WM_DPICHANGED    = 0x02E0
 	WM_APP           = 0x8000 // the first number free for a program's own messages
 )
+
+// MA_NOACTIVATE answers WM_MOUSEACTIVATE: the click mustn't take the focus.
+const MA_NOACTIVATE = 3
 
 // POINT is a screen position in pixels.
 type POINT struct {
