@@ -1,0 +1,84 @@
+# Architecture and conventions
+
+How Tray Young is designed and the rules its code follows. Read this before writing code. When a decision is made or changed, update this file in the same change.
+
+Numbers like #5 are [GitHub issues](https://github.com/RyanDBurke/tray-young/issues). **Parts marked with an open issue are planned, not built**, and that issue may change them.
+
+## Overview
+
+One Windows program, `tray-young.exe`, with no main window:
+
+```
+ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray ──▶ icon + popup
+                    fetch    today's    when to     draw
+                    + parse  games      fetch next
+```
+
+## Decisions
+
+- **Go**, over C#. C# suits Windows apps with rich screens, but this one draws rows of text. Go makes one small exe with no runtime to install, and [Blip](https://github.com/RyanDBurke/blip) already has working Go code for the tray icon and popup. Reconsider if the popup ever needs scrolling, animation or many controls.
+- **Code from Blip is copied, not imported.** Go doesn't let one module import another's `internal/` packages, and a shared library isn't worth maintaining for two apps. Copy only what's used.
+- **Scores are roughly current, not live.** One request a minute during games is enough, and almost none are needed otherwise (#4).
+- **ESPN's scoreboard feed** (#2). It needs no API key and has the teams, scores, clock, tip-off times and team colors. It's unofficial and can change without notice, so only the `espn` package knows its format.
+- **The day changes at 3 AM Eastern** (#3), for every user, because West Coast games run past midnight Eastern. Last night's games stay available until today's first tip-off.
+- **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback.
+- **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
+
+## Layout
+
+```
+tray-young/
+├── cmd/tray-young/      the program; main.go stays thin
+├── internal/            everything else
+│   ├── espn/            fetch and parse the scoreboard (#2)
+│   ├── games/           the Game type, which games are today's, their order (#3)
+│   ├── refresh/         when to fetch next; keeps the last good scores (#4)
+│   ├── tray/            icon, menu, popup, message loop (#5 to #8)
+│   ├── settings/        the user's team and other choices (#8)
+│   └── win/             Windows API calls missing from x/sys/windows (#5)
+├── docs/
+├── build.ps1            local checks and build
+└── .github/workflows/   the same checks for every pull request
+```
+
+- **A package is a responsibility, not a file type.** No `util`, `common`, `helpers` or `models`. Create a package when its issue needs it, and merge it back if it ends up tiny.
+- **`games` and `win` import nothing from this module.** `espn` imports `games` for its types. `tray` never imports `espn`.
+- Sample files for tests go in `testdata/` next to the code that uses them.
+
+## Network
+
+- **ESPN's scoreboard is the only thing the app contacts.** Requests carry nothing about the user, including their team.
+- Every request has a timeout, and none runs on the tray's thread (#4).
+- Treat every response as untrusted: a missing or odd field must never crash the app (#2).
+
+## Time
+
+- Store times in UTC. Convert to Eastern only to work out the game day, and to local time only to show it (#3).
+- Import `time/tzdata`, because Windows doesn't include the time zone data Go needs (#3).
+- Logic that depends on the time takes it as an argument instead of calling `time.Now()`, so tests can set it.
+
+## Windows
+
+- Use `golang.org/x/sys/windows` when it has the function. Otherwise declare it in `internal/win`, loading the DLL with `windows.NewLazySystemDLL` (System32 only).
+- Wrap each raw call in a small typed function that returns a Go `error`. Raw `uintptr` calls stay in `internal/win`.
+- All window and tray work happens on one OS thread, locked with `runtime.LockOSThread()`. Other goroutines send work to it.
+
+## Dependencies
+
+- The Go standard library, plus `golang.org/x/sys` once the tray needs it (#5). Any other module needs a reason written here.
+- **No cgo**, so building needs no C compiler.
+- **staticcheck** catches bugs and dead code that `go vet` misses. It's a `tool` in `go.mod`, so everyone runs the same version, and it's never part of the exe. Its own dependencies are the `// indirect` lines.
+
+## Style
+
+- Keep code plain, and comment where a Go idiom or a Windows quirk isn't obvious.
+- Every exported name has a doc comment that starts with the name.
+- American English in code, docs and what users see.
+- Open work in code is marked `// Issue #5: <short note>`, never `TODO`.
+
+## Testing and CI
+
+- Keep code that touches real windows thin, and move the logic around it into plain functions with tests. Prefer table-driven tests.
+- Tests never use the network.
+- `build.ps1` and CI run the same checks: `gofmt`, `go vet`, `staticcheck`, `go test`, then a build. Change both together.
+- CI has a read-only token, and its actions are pinned to full commit SHAs.

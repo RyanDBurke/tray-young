@@ -1,0 +1,11 @@
+# Build output
+/dist/
+*.exe
+
+# Editors
+.vs/
+.vscode/
+*.user
+
+# Claude Code worktrees (separate checkouts; never commit)
+/.claude/worktrees/
