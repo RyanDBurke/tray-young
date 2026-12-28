@@ -42,6 +42,24 @@ type Game struct {
 	Halftime bool
 }
 
+// Started reports whether the game has tipped off, or should have by now. The
+// feed can take a few minutes to mark a game as live, so the time counts too.
+func (g Game) Started(now time.Time) bool {
+	switch g.State {
+	case Live, Final:
+		return true
+	case Upcoming:
+		return !g.TipoffTBD && !now.Before(g.Tipoff)
+	}
+	return false
+}
+
+// Over reports whether nothing more will happen in the game on its date. That
+// includes a postponed or canceled one, which never becomes final.
+func (g Game) Over() bool {
+	return g.State == Final || g.State == Postponed || g.State == Canceled
+}
+
 // TipoffText returns the tip-off time as the user reads it, in their time zone
 // and their 12 or 24-hour format: "7:30 PM", "19:30", or "TBD".
 func (g Game) TipoffText(zone *time.Location, hour24 bool) string {

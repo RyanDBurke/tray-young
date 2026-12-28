@@ -49,7 +49,7 @@ tray-young/
 ## Network
 
 - **ESPN's scoreboard is the only thing the app contacts.** Requests carry nothing about the user, including their team.
-- Every request has a timeout, and none runs on the tray's thread (#4).
+- Every request has a timeout, and none runs on the tray's thread.
 - Treat every response as untrusted: a missing or odd field must never crash the app (#2).
 
 ### ESPN's feed
@@ -64,6 +64,17 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 - Some abbreviations differ from the usual ones: GS, NO, NY, SA, UTAH and WSH.
 - A game that can't be read is left out and counted, and the rest are still shown. If none can be read, that's an error.
 - Redirects aren't followed, so the app can't be sent to another site.
+- **Each request makes its own connection.** One can die silently while the computer sleeps, and over HTTP/2, which the feed uses, Go can keep trying to use it.
+
+### When it refreshes
+
+`internal/refresh` decides (#4). It gets games through its `Source` interface, so it doesn't import `espn`; `main` connects the two.
+
+- **Every minute** from today's first tip-off until every game is over. Postponed and canceled games count as over, since they never become final. The few gaps between games aren't worth a special rule.
+- **Otherwise** at the next tip-off, at the 3 AM change or after an hour, whichever is first. The hourly check is for schedule changes.
+- **Last night's games** are fetched too, for as long as they're shown and not all over. The computer may have slept through the end of them.
+- **After a failure** it waits 1, 2, 4, 8, then 15 minutes, and keeps the last scores with the time they're from. If today's games haven't been fetched yet, `TodayKnown` is false, which mustn't be shown as a day with no games.
+- **After sleep** it needs no signal from Windows. Go's timers count the time asleep, so a refresh that came due fires on waking.
 
 ## Time
 
@@ -72,7 +83,7 @@ What `internal/espn` relies on, learned from real responses since there's no doc
 - "First tip-off" is the scheduled time, or a game being live or final if that comes first. Postponed and canceled games don't count, nor do ones without a time yet.
 - `games` imports `time/tzdata`, because Windows doesn't include the time zone data Go needs. It adds about 400 KB to the exe.
 - **Don't use `time.Local`.** Go reads the computer's time zone once, at startup, and the app can run for weeks. `win.LocalZone` asks Windows each time. `win.Uses24Hour` does the same for the 12 or 24-hour format.
-- Logic that depends on the time takes it as an argument instead of calling `time.Now()`, so tests can set it.
+- Logic that depends on the time takes it as an argument instead of calling `time.Now()`, so tests can set it. A loop that has to wait is tested with `testing/synctest`, which fakes the time.
 
 ## Windows
 

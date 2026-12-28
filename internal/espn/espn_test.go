@@ -28,7 +28,7 @@ func TestGames(t *testing.T) {
 			t.Errorf("got %s %q", r.Method, r.URL.RawQuery)
 		}
 		for name := range r.Header {
-			if name != "User-Agent" && name != "Accept-Encoding" {
+			if name != "User-Agent" && name != "Accept-Encoding" && name != "Connection" {
 				t.Errorf("sent an unexpected header, %s", name)
 			}
 		}
@@ -58,6 +58,34 @@ func TestGamesDoesNotFollowRedirects(t *testing.T) {
 	})
 	if _, _, err := c.Games(context.Background(), christmas); err == nil {
 		t.Error("no error for a redirect")
+	}
+}
+
+// Over HTTP/2, which the feed uses, a dead connection would keep being reused.
+func TestGamesConnectsEachTime(t *testing.T) {
+	var from []string
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 2 {
+			t.Errorf("got %s, want HTTP/2", r.Proto)
+		}
+		from = append(from, r.RemoteAddr)
+		w.Write([]byte(`{"events":[]}`))
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+
+	c := NewClient()
+	c.url = srv.URL
+	// Trust the test server's certificate.
+	c.http.Transport.(*http.Transport).TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	for range 2 {
+		if _, _, err := c.Games(context.Background(), christmas); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(from) != 2 || from[0] == from[1] {
+		t.Errorf("requests came from %v, want two connections", from)
 	}
 }
 
