@@ -3,6 +3,7 @@ package tray
 import (
 	"errors"
 	"image"
+	"time"
 
 	"golang.org/x/sys/windows"
 
@@ -31,6 +32,8 @@ type menu struct {
 	shapes shapes
 	star   *image.NRGBA
 	light  bool
+
+	clicksFrom time.Time // clicks before this are ignored; see afterDoubleClick
 }
 
 // create makes the menu's window, hidden.
@@ -132,7 +135,9 @@ func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		m.setLit(noItem)
 		return 0
 	case win.WM_LBUTTONDOWN:
-		m.pick(m.layout.itemAt(at))
+		if !time.Now().Before(m.clicksFrom) {
+			m.pick(m.layout.itemAt(at))
+		}
 		return 0
 	case win.WM_KEYDOWN:
 		switch key := int(wParam); key {
@@ -175,9 +180,37 @@ func (t *tray) openMenu() {
 		}
 		icon = image.Rect(int(at.X), int(at.Y), int(at.X)+1, int(at.Y)+1)
 	}
+	t.showMenu(icon)
+}
+
+// showMenu shows the menu by the icon, or Windows' own if it can't.
+func (t *tray) showMenu(icon image.Rectangle) {
 	if t.menu.openAt(icon, t.teams) != nil {
 		t.plainMenu()
 	}
+}
+
+// popupToMenu shows the menu in place of the popup.
+func (t *tray) popupToMenu() {
+	icon := t.popup.icon
+	t.closePopup()
+	t.showMenu(icon)
+	t.menu.clicksFrom = afterDoubleClick()
+}
+
+// menuToPopup shows the popup in place of the menu.
+func (t *tray) menuToPopup() {
+	icon := t.menu.icon
+	t.menu.close()
+	t.showPopup(icon, false)
+	t.popup.clicksFrom = afterDoubleClick()
+}
+
+// afterDoubleClick is when a click can't be the second half of a double click
+// that started now. When the popup and the menu take each other's place, that half
+// would go straight back, or pick another day.
+func afterDoubleClick() time.Time {
+	return time.Now().Add(win.DoubleClickTime())
 }
 
 // menuPicked does what the user picked in the menu.
@@ -188,9 +221,7 @@ func (t *tray) menuPicked(item menuItem) {
 		win.DestroyWindow(t.hwnd)
 		return
 	case gamesItem:
-		icon := t.menu.icon
-		t.menu.close()
-		t.showPopup(icon, false)
+		t.menuToPopup()
 		return
 	case startItem:
 		// Issue #9: turn Start with Windows on or off

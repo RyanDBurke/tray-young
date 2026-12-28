@@ -95,8 +95,12 @@ func TestTextFits(t *testing.T) {
 			for _, text := range []string{"10:30 PM", "Final/2OT", "Postponed", "Canceled", games.LeaguePass, "Prime Video", "ABC/ESPN"} {
 				fits(f.small, text, room)
 			}
-			for _, name := range append([]string{"Clear teams", "See games", "Quit app"}, dayNames[:]...) {
-				fits(f.day, name, (s(popupWidth)-2*s(pad))/int(dayCount)-3*s(daysPad))
+			days, buttons := layOut(view{}, false, dpi).days, layOutMenu(dpi).items
+			for day, name := range dayNames {
+				fits(f.day, name, days[day].Dx()-2*s(daysPad))
+			}
+			for item, name := range map[menuItem]string{clearItem: "Clear teams", gamesItem: "See games", quitItem: "Quit app"} {
+				fits(f.day, name, buttons[item].Dx()-2*s(daysPad))
 			}
 			inside := s(popupWidth) - 2*s(pad)
 			fits(f.small, "Schedule from 10:30 PM. 15 games couldn't be read", inside-2*s(messagePad))

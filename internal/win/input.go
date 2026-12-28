@@ -1,15 +1,17 @@
 package win
 
 import (
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
 var (
-	procGetCursorPos    = user32.NewProc("GetCursorPos")
-	procGetKeyState     = user32.NewProc("GetKeyState")
-	procTrackMouseEvent = user32.NewProc("TrackMouseEvent")
+	procGetCursorPos       = user32.NewProc("GetCursorPos")
+	procGetDoubleClickTime = user32.NewProc("GetDoubleClickTime")
+	procGetKeyState        = user32.NewProc("GetKeyState")
+	procTrackMouseEvent    = user32.NewProc("TrackMouseEvent")
 )
 
 // Keys, as they come with WM_KEYDOWN.
@@ -55,6 +57,13 @@ func TrackMouseLeave(hwnd windows.HWND) error {
 		return callErr("TrackMouseEvent", err)
 	}
 	return nil
+}
+
+// DoubleClickTime returns the most time there can be between the two clicks of a
+// double click, which the user can change.
+func DoubleClickTime() time.Duration {
+	ms, _, _ := procGetDoubleClickTime.Call()
+	return time.Duration(ms) * time.Millisecond
 }
 
 // KeyDown reports whether a key was held down at the time of the message being

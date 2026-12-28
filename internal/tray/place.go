@@ -30,8 +30,9 @@ type layout struct {
 	message image.Rectangle
 	empty   image.Rectangle // for the text that's there instead of games
 	tiles   []image.Rectangle
-	picker  image.Rectangle           // the day selector
+	picker  image.Rectangle           // the day selector, and the gear
 	days    [dayCount]image.Rectangle // in it
+	gear    image.Rectangle           // at its right end
 }
 
 // scale turns a size at 100% scaling, which is 96 DPI, into pixels.
@@ -92,6 +93,9 @@ func layOut(v view, daysOnTop bool, dpi int) layout {
 	l.size = image.Pt(width, y) // y includes the space below the last part
 
 	inside, between := l.picker.Inset(scale(daysPad, dpi)), scale(daysPad, dpi)
+	l.gear = inside
+	l.gear.Min.X = l.gear.Max.X - l.gear.Dy() // square
+	inside.Max.X = l.gear.Min.X - between
 	for i := range l.days {
 		l.days[i] = column(inside, i, len(l.days), between)
 	}

@@ -2,6 +2,7 @@ package tray
 
 import (
 	"image"
+	"time"
 
 	"golang.org/x/sys/windows"
 
@@ -14,9 +15,10 @@ import (
 // the popup itself. Windows' own hover text is too short for it. Only the tray's
 // thread touches it.
 type popup struct {
-	hwnd      windows.HWND
-	failed    bool   // it couldn't be made or shown, so Windows' hover text is used
-	dayPicked func() // called when the user has picked another day
+	hwnd       windows.HWND
+	failed     bool   // it couldn't be made or shown, so Windows' hover text is used
+	dayPicked  func() // called when the user has picked another day
+	gearPicked func() // called when the user has clicked the gear
 
 	open       bool
 	byKeyboard bool
@@ -31,7 +33,8 @@ type popup struct {
 	star       *image.NRGBA
 	light      bool
 	day        whichDay
-	ticksOff   int // how many timer ticks in a row the mouse has been elsewhere
+	ticksOff   int       // how many timer ticks in a row the mouse has been elsewhere
+	clicksFrom time.Time // clicks before this are ignored; see afterDoubleClick
 
 	// What it shows. Only set while it's open.
 	view   view
@@ -41,11 +44,11 @@ type popup struct {
 }
 
 // create makes the popup's window, hidden.
-func (p *popup) create(instance windows.Handle, dayPicked func()) {
+func (p *popup) create(instance windows.Handle, dayPicked, gearPicked func()) {
 	var err error
 	p.hwnd, err = win.CreatePopupWindow(windows.StringToUTF16Ptr("TrayYoungPopup"), instance, false, windows.NewCallback(p.wndProc))
 	p.failed = err != nil
-	p.dayPicked = dayPicked
+	p.dayPicked, p.gearPicked = dayPicked, gearPicked
 }
 
 // openAt gets the popup ready to open on today's games, by the icon. update then
@@ -63,7 +66,7 @@ func (p *popup) openAt(icon image.Rectangle, byKeyboard bool) error {
 	p.open, p.byKeyboard, p.front = true, byKeyboard, windows.GetForegroundWindow()
 	p.icon, p.work, p.dpi, p.light = icon, work, dpi, win.LightApps()
 	p.fonts, p.shapes, p.star = fonts, shapes{}, art.Star(scale(starSize, dpi))
-	p.day, p.ticksOff = today, 0
+	p.day, p.ticksOff, p.clicksFrom = today, 0, time.Time{}
 	return nil
 }
 
@@ -133,7 +136,12 @@ func (p *popup) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) u
 	case win.WM_LBUTTONDOWN:
 		// lParam is where, from the popup's top left corner.
 		at := image.Pt(int(int16(lParam)), int(int16(lParam>>16)))
-		if day, ok := p.layout.dayAt(at); ok && p.open && day != p.day {
+		if !p.open || time.Now().Before(p.clicksFrom) {
+			return 0
+		}
+		if at.In(p.layout.gear) {
+			p.gearPicked()
+		} else if day, ok := p.layout.dayAt(at); ok && day != p.day {
 			p.day = day
 			p.dayPicked()
 		}

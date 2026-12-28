@@ -24,6 +24,7 @@ const (
 	boxShape     shapeKind = iota // with round corners
 	outlineShape                  // the edge of such a box, inside its size
 	arrowShape                    // points left, at the score it's next to
+	gearShape                     // opens the menu
 )
 
 func (s shapes) mask(want shape) *image.Alpha {
@@ -39,8 +40,11 @@ func (s shapes) mask(want shape) *image.Alpha {
 var arrowCorners = [][2]float64{{1, 0}, {1, 1}, {0, .5}}
 
 func (s shape) draw() *image.Alpha {
-	if s.kind == arrowShape {
-		return drawPolygon(s.size, arrowCorners)
+	switch s.kind {
+	case arrowShape:
+		return drawPoints(s.size, func(x, y float64) bool { return within(x, y, arrowCorners) })
+	case gearShape:
+		return drawPoints(s.size, inGear)
 	}
 	mask := image.NewAlpha(image.Rectangle{Max: s.size})
 	for y := range s.size.Y {
@@ -74,22 +78,35 @@ func cover(out float64) float64 {
 	return min(max(.5-out, 0), 1)
 }
 
-// drawPolygon fills a shape with straight sides. Each pixel is as opaque as the
-// part of it that's inside, of 8 by 8 points.
-func drawPolygon(size image.Point, corners [][2]float64) *image.Alpha {
+// inGear reports whether a point is in the gear, in a box 1 wide and 1 high.
+func inGear(x, y float64) bool {
+	const teeth, tips, gaps, hole = 8, .5, .37, .17 // the last three are radiuses
+	x, y = x-.5, y-.5
+	edge := gaps
+	if math.Cos(teeth*math.Atan2(y, x)) > 0 {
+		edge = tips
+	}
+	from := math.Hypot(x, y)
+	return from >= hole && from <= edge
+}
+
+// drawPoints fills a shape, given which points are inside it, in a box 1 wide and
+// 1 high. Each pixel is as opaque as the part of it that's inside, of 8 by 8
+// points.
+func drawPoints(size image.Point, inside func(x, y float64) bool) *image.Alpha {
 	const points = 8
 	mask := image.NewAlpha(image.Rectangle{Max: size})
 	for y := range size.Y {
 		for x := range size.X {
-			inside := 0
+			count := 0
 			for i := range points * points {
 				px := (float64(x) + (float64(i%points)+.5)/points) / float64(size.X)
 				py := (float64(y) + (float64(i/points)+.5)/points) / float64(size.Y)
-				if within(px, py, corners) {
-					inside++
+				if inside(px, py) {
+					count++
 				}
 			}
-			mask.SetAlpha(x, y, color.Alpha{A: uint8(inside * 255 / (points * points))})
+			mask.SetAlpha(x, y, color.Alpha{A: uint8(count * 255 / (points * points))})
 		}
 	}
 	return mask

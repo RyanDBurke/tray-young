@@ -24,9 +24,9 @@ const teamCount = 30
 // What's below the teams.
 const (
 	startItem menuItem = teamCount + iota // Start with Windows
+	quitItem
 	clearItem
 	gamesItem // back to the popup
-	quitItem
 	itemCount
 )
 
@@ -73,9 +73,10 @@ func layOutMenu(dpi int) menuLayout {
 	}
 	l.items[startItem] = next(s(menuRowHeight))
 	l.bar = next(s(daysHeight))
-	// Just like the popup's days, so that See games is where Today then is.
+	// See games is where the popup's gear is, so that a click too many only goes
+	// back and forth. Quit app is as far from there as it can be.
 	inside := l.bar.Inset(s(daysPad))
-	for i, item := range []menuItem{clearItem, gamesItem, quitItem} {
+	for i, item := range []menuItem{quitItem, clearItem, gamesItem} {
 		l.items[item] = column(inside, i, 3, s(daysPad))
 	}
 	l.size = image.Pt(s(popupWidth), y) // y includes the space below the last part
@@ -131,9 +132,9 @@ func keyItem(from menuItem, key int, back bool) menuItem {
 	case from > startItem && key == win.VK_UP:
 		return startItem
 	case from > startItem && key == win.VK_RIGHT:
-		return min(from+1, quitItem)
+		return min(from+1, gamesItem)
 	case from > startItem && key == win.VK_LEFT:
-		return max(from-1, clearItem)
+		return max(from-1, quitItem)
 	}
 	return from
 }
