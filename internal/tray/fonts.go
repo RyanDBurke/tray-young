@@ -1,57 +1,48 @@
 package tray
 
 import (
-	_ "embed" // for the fonts
-	"errors"
+	_ "embed" // for the font
 	"image"
 	"sync"
 
 	"github.com/RyanDBurke/tray-young/internal/win"
 )
 
-// Barlow Condensed. Its license is in font/OFL.txt.
-var (
-	//go:embed font/BarlowCondensed-SemiBold.ttf
-	semiBoldFont []byte
-	//go:embed font/BarlowCondensed-Bold.ttf
-	boldFont []byte
-)
+// fontFile is Barlow Condensed. Its license is in font/OFL.txt.
+//
+//go:embed font/BarlowCondensed-SemiBold.ttf
+var fontFile []byte
 
-// Windows' names for them.
+// Windows' name for it, and its weight.
 const (
-	semiBoldName = "Barlow Condensed SemiBold"
-	boldName     = "Barlow Condensed"
+	fontName   = "Barlow Condensed SemiBold"
+	fontWeight = 600
 )
 
-// addFonts gives the fonts to Windows, once.
-var addFonts = sync.OnceValue(func() error {
-	return errors.Join(win.AddFont(semiBoldFont), win.AddFont(boldFont))
-})
+// addFont gives the font to Windows, once.
+var addFont = sync.OnceValue(func() error { return win.AddFont(fontFile) })
 
 // fonts is what the popup's text is written in, at one scaling.
 type fonts struct {
-	small, tag, day, notice, score win.Font
+	small, day, notice, score win.Font
 
 	digit int // how wide the widest digit of a score is
 }
 
 func makeFonts(dpi int) (f fonts, err error) {
-	if err := addFonts(); err != nil {
+	if err := addFont(); err != nil {
 		return f, err
 	}
 	for _, want := range []struct {
-		font   *win.Font
-		name   string
-		weight int
-		size   int // at 100% scaling
+		font *win.Font
+		size int // at 100% scaling
 	}{
-		{&f.small, semiBoldName, 600, 14},
-		{&f.tag, boldName, 700, 14},
-		{&f.day, semiBoldName, 600, 15},
-		{&f.notice, semiBoldName, 600, 18},
-		{&f.score, semiBoldName, 600, 19},
+		{&f.small, 14},
+		{&f.day, 15},
+		{&f.notice, 18},
+		{&f.score, 19},
 	} {
-		if *want.font, err = win.NewFont(want.name, want.weight, scale(want.size, dpi)); err != nil {
+		if *want.font, err = win.NewFont(fontName, fontWeight, scale(want.size, dpi)); err != nil {
 			f.delete()
 			return fonts{}, err
 		}
@@ -69,7 +60,7 @@ func makeFonts(dpi int) (f fonts, err error) {
 }
 
 func (f fonts) delete() {
-	for _, font := range []win.Font{f.small, f.tag, f.day, f.notice, f.score} {
+	for _, font := range []win.Font{f.small, f.day, f.notice, f.score} {
 		font.Delete()
 	}
 }

@@ -120,12 +120,12 @@ The three days are fetched separately, one request at a time and today's first. 
 
 `internal/tray` has it in parts: `tiles.go` decides what it says, `place.go` its size and position, `draw.go` draws it with `shapes.go` and `fonts.go`, and `popup.go` is the window. Only `popup.go` and the drawing call Windows.
 
-- **Each game is a tile**, in two columns, with the teams stacked. A **live** one is filled, with an orange tag around the clock. An **upcoming** one is outlined. **Final**, postponed and canceled ones have a fainter outline, so that a day of finished games looks like the others. Filled always means live, also for the user's teams. The words differ too, so it doesn't depend on color.
+- **Each game is a tile**, in two columns, with the teams stacked. A **live** one is filled and has the clearest outline, in the color of the text (#29). An **upcoming** one has a plainer outline. **Final**, postponed and canceled ones have a fainter outline, so that a day of finished games looks like the others. The fill and that outline always mean live, whoever is playing. The words differ too, so it doesn't depend on color.
 - **The leading or winning team** has an arrow, and the other's score is dimmed. A tie has neither.
 - **The network** is only on live and upcoming games: the national one, or else "League Pass". It's always dimmed. If two don't fit, the first is shown.
 - **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). It's the same on every day. What's wrong, such as old scores, is said above them, all on one line.
 - **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. The colors are the only sign of the teams besides the letters: no logos. A team that isn't one of the 30 is plain text.
-- **A game of the user's teams** has a border and a star, so it doesn't depend on color. The star is yellow, so it has a dark outline in light mode. Its tile is a whole row. Where that leaves too little room, which is on nights with 14 or 15 games on a 1080p screen at 200% or a 1440p one at 250%, these games are in the two columns like the rest.
+- **A game of the user's teams** has a star, and comes first. It used to have a thick border too, but that made upcoming games look live (#29). The star is yellow, so it has a dark outline in light mode. Its tile is a whole row. Where that leaves too little room, which is on nights with 14 or 15 games on a 1080p screen at 200% or a 1440p one at 250%, these games are in the two columns like the rest.
 - **The day selector** (#19) is at the popup's edge nearest the taskbar or the icon, so usually at the bottom. A click picks a day.
 - **The gear** (#24) is at the right end of the same bar, since there's no room for another row. It opens the menu in the popup's place. Otherwise only a right-click on the icon does, which nobody is told about.
 - **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games in 9 rows and a line about what's wrong. A shorter list leaves the far end of that empty. The width is fixed, and the icon's place is only looked up when the popup opens.
@@ -142,10 +142,10 @@ The three days are fetched separately, one request at a time and today's first. 
 
 A right-click on the icon opens it (#20), and so does the popup's gear (#24). It's a window like the popup, as wide as it and drawn by the same `painter`. In `internal/tray`, `menu.go` has the layout, the keys and what a pick does to the teams, `menudraw.go` draws it, and `menuwindow.go` is the window.
 
-- **All 30 teams are in a grid**, by abbreviation. The name of the one the mouse or keyboard is on is at the top right. The user's have the border and star that their games have in the popup.
+- **All 30 teams are in a grid**, by abbreviation. The name of the one the mouse or keyboard is on is at the top right. The user's have a thick border, and the star that their games have in the popup.
 - **There can be 3 teams**, so that each can have a row in the popup. Then the others are faded and can't be picked.
 - **It stays open while teams are picked**, and each pick is saved right away, so the button isn't called Save or Done. Esc or a click elsewhere closes it.
-- **See games goes to the popup**, to see the picks right away. It looks like the popup's chosen day, and the two bars are in the same place with the taskbar at the bottom, so the mouse is already on the popup. Where it isn't, or if the keyboard picked See games, the popup stays until another window comes to the front. **Quit app** says "app" because a plain Quit looked like the way out of the menu.
+- **See games goes to the popup**, to see the picks right away. It looks like the popup's chosen day, and the two bars are in the same place with the taskbar at the bottom, so the mouse is already on the popup. Where it isn't, or if the keyboard picked See games, the popup stays until another window comes to the front. **Quit app** says "app" because a plain Quit looked like the way out of the menu. It's in red, since it closes the app (#29).
 - **A click too many can't quit the app.** The gear and See games are in the same place with the taskbar at the bottom, so clicking there again only goes back and forth, and Quit app is at the other end. A test checks that the gear is never over Quit app or Clear teams. Clicks are also ignored for as long as a double click can take after the popup and the menu change places.
 - **Start with Windows** is there but dimmed, and does nothing until #9.
 - **Keys:** the arrows and Tab move, and Space or Enter picks. There's an outline around the item they're on, since its fill alone is too faint to follow.
@@ -163,7 +163,7 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 ## Dependencies
 
 - The Go standard library, plus `golang.org/x/sys` for calling Windows. Any other module needs a reason written here.
-- **Barlow Condensed** ([SIL Open Font License](../internal/tray/font/OFL.txt)), from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlowcondensed). Two weights add about 220 KB to the exe. The license has to come with every copy of the font.
+- **Barlow Condensed** ([SIL Open Font License](../internal/tray/font/OFL.txt)), from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlowcondensed). Its one weight, SemiBold, adds about 110 KB to the exe. The license has to come with every copy of the font.
 - **No cgo**, so building needs no C compiler.
 - **staticcheck** catches bugs and dead code that `go vet` misses. It's a `tool` in `go.mod`, so everyone runs the same version, and it's never part of the exe. Its own dependencies are the `// indirect` lines.
 
