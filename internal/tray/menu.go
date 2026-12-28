@@ -1,61 +1,154 @@
 package tray
 
 import (
-	"fmt"
+	"image"
 	"slices"
 
-	"golang.org/x/sys/windows"
-
 	"github.com/RyanDBurke/tray-young/internal/games"
-	"github.com/RyanDBurke/tray-young/internal/settings"
 	"github.com/RyanDBurke/tray-young/internal/win"
-)
-
-// The IDs of the menu's items. 0 means that nothing was picked.
-const (
-	menuQuit   = 1
-	menuNoTeam = 100 // clears them all; the teams follow, in the order of games.Teams
 )
 
 // maxTeams is how many teams the user can have. More wouldn't leave room for a row
 // each in the popup.
 const maxTeams = 3
 
-// menuItem is one line of the My teams menu.
-type menuItem struct {
-	id        uint32
-	text      string
-	checked   bool
-	off       bool // it can't be picked now
-	newColumn bool // it starts the second column
+// menuItem is something in the menu that can be picked: a team, by its place in
+// games.Teams, or one of those below it.
+type menuItem int
+
+const noItem menuItem = -1
+
+// teamCount is how many teams games.Teams has, which a test checks.
+const teamCount = 30
+
+// What's below the teams.
+const (
+	startItem menuItem = teamCount + iota // Start with Windows
+	clearItem
+	gamesItem // back to the popup
+	quitItem
+	itemCount
+)
+
+// Sizes in the menu at 100% scaling, in pixels. It's as wide as the popup, and has
+// the same space around everything.
+const (
+	menuColumns    = 5
+	menuRows       = teamCount / menuColumns
+	menuHeadHeight = 22
+	menuHeadPad    = 2 // left and right of the top line
+	menuTeamHeight = 34
+	menuRowHeight  = 30 // Start with Windows
+)
+
+// menuLayout is where everything in the menu goes.
+type menuLayout struct {
+	size  image.Point
+	head  image.Rectangle
+	bar   image.Rectangle // around the buttons
+	items [itemCount]image.Rectangle
 }
 
-// teamItems is the My teams menu: None, then every team, in two columns so that
-// it fits on the screen. The ones in teams are checked. Once
-// there are maxTeams, the others can't be picked.
-func teamItems(teams []string) []menuItem {
-	items := []menuItem{{id: menuNoTeam, text: "None", checked: len(teams) == 0}}
-	for i, t := range games.Teams {
-		checked := slices.Contains(teams, t.Abbr)
-		items = append(items, menuItem{
-			id: menuNoTeam + 1 + uint32(i), text: t.Name, checked: checked, off: !checked && len(teams) >= maxTeams,
-		})
+func layOutMenu(dpi int) menuLayout {
+	s := func(size int) int { return scale(size, dpi) }
+	left, right := s(pad), s(popupWidth)-s(pad)
+	var l menuLayout
+	y := s(pad)
+	// next returns the next part of the menu, from the top down.
+	next := func(height int) image.Rectangle {
+		box := image.Rect(left, y, right, y+height)
+		y += height + s(pad)
+		return box
 	}
-	items[(len(items)+1)/2].newColumn = true
-	return items
+
+	l.head = next(s(menuHeadHeight))
+	l.head.Min.X += s(menuHeadPad)
+	l.head.Max.X -= s(menuHeadPad)
+	grid := next(menuRows*s(menuTeamHeight) + (menuRows-1)*s(tileGap))
+	for i := range teamCount {
+		row := grid
+		row.Min.Y += i / menuColumns * (s(menuTeamHeight) + s(tileGap))
+		row.Max.Y = row.Min.Y + s(menuTeamHeight)
+		l.items[i] = column(row, i%menuColumns, menuColumns, s(tileGap))
+	}
+	l.items[startItem] = next(s(menuRowHeight))
+	l.bar = next(s(daysHeight))
+	// Just like the popup's days, so that See games is where Today then is.
+	inside := l.bar.Inset(s(daysPad))
+	for i, item := range []menuItem{clearItem, gamesItem, quitItem} {
+		l.items[item] = column(inside, i, 3, s(daysPad))
+	}
+	l.size = image.Pt(s(popupWidth), y) // y includes the space below the last part
+	return l
 }
 
-// pickTeams returns the user's teams after a menu item is picked: a team is added
-// or, if it was there, removed, and None removes them all. It reports false if
-// the item isn't in the My teams menu, or there are maxTeams already.
-func pickTeams(teams []string, id uint32) (now []string, ok bool) {
-	if id == menuNoTeam {
-		return nil, true
+// itemAt returns what's at a point in the menu, or noItem.
+func (l menuLayout) itemAt(at image.Point) menuItem {
+	for i, box := range l.items {
+		if at.In(box) {
+			return menuItem(i)
+		}
 	}
-	if id < menuNoTeam || id > menuNoTeam+uint32(len(games.Teams)) {
+	return noItem
+}
+
+// keyItem returns the item that a key moves to from another one, or the same one
+// if the key doesn't move. back is whether Shift is down, which turns Tab around.
+func keyItem(from menuItem, key int, back bool) menuItem {
+	switch key {
+	case win.VK_TAB, win.VK_LEFT, win.VK_RIGHT, win.VK_UP, win.VK_DOWN:
+	default:
+		return from
+	}
+	if from == noItem {
+		return 0
+	}
+	if key == win.VK_TAB {
+		step := menuItem(1)
+		if back {
+			step = itemCount - 1
+		}
+		return (from + step) % itemCount
+	}
+
+	first := from%menuColumns == 0 // in its row
+	last := from%menuColumns == menuColumns-1
+	switch {
+	case from < teamCount && key == win.VK_LEFT && !first:
+		return from - 1
+	case from < teamCount && key == win.VK_RIGHT && !last:
+		return from + 1
+	case from < teamCount && key == win.VK_UP && from >= menuColumns:
+		return from - menuColumns
+	case from < teamCount && key == win.VK_DOWN:
+		return min(from+menuColumns, startItem) // which is below the last row
+
+	case from == startItem && key == win.VK_UP:
+		return teamCount - menuColumns
+	case from == startItem && key == win.VK_DOWN:
+		return gamesItem
+
+	case from > startItem && key == win.VK_UP:
+		return startItem
+	case from > startItem && key == win.VK_RIGHT:
+		return min(from+1, quitItem)
+	case from > startItem && key == win.VK_LEFT:
+		return max(from-1, clearItem)
+	}
+	return from
+}
+
+// pickItem returns the user's teams after an item is picked: a team is added or,
+// if it was there, removed, and Clear teams removes them all. It reports false if
+// that changes nothing.
+func pickItem(teams []string, item menuItem) (now []string, ok bool) {
+	if item == clearItem {
+		return nil, len(teams) > 0
+	}
+	if item < 0 || item >= teamCount {
 		return teams, false
 	}
-	abbr := games.Teams[id-menuNoTeam-1].Abbr
+	abbr := games.Teams[item].Abbr
 	if slices.Contains(teams, abbr) {
 		return slices.DeleteFunc(slices.Clone(teams), func(t string) bool { return t == abbr }), true
 	}
@@ -75,71 +168,4 @@ func realTeams(abbrs []string) (teams []string) {
 		}
 	}
 	return teams
-}
-
-// showMenu shows the menu at the mouse pointer and does what's picked.
-func (t *tray) showMenu() {
-	t.closePopup()
-	t.menuOpen = true
-	defer func() { t.menuOpen = false }()
-
-	menu, err := win.CreatePopupMenu()
-	if err != nil {
-		return
-	}
-	defer win.DestroyMenu(menu)
-	_ = addTeamMenu(menu, t.teams) // if it fails, the user can still quit
-	if win.AppendMenu(menu, win.MF_STRING, menuQuit, "Quit") != nil {
-		return
-	}
-	at, err := win.GetCursorPos()
-	if err != nil {
-		return
-	}
-	_ = win.FollowMenuTheme() // if it fails, the menu is light
-
-	// The menu only closes on a click elsewhere if the window is in front
-	// first, and gets a message afterward.
-	win.SetForegroundWindow(t.hwnd)
-	const flags = win.TPM_RETURNCMD | win.TPM_NONOTIFY | win.TPM_RIGHTBUTTON | win.TPM_BOTTOMALIGN
-	picked := win.TrackPopupMenu(menu, flags, at, t.hwnd)
-	win.PostMessage(t.hwnd, win.WM_NULL, 0, 0)
-
-	if picked == menuQuit {
-		win.DestroyWindow(t.hwnd)
-	} else if teams, ok := pickTeams(t.teams, picked); ok {
-		t.teams = teams
-		_ = settings.SetTeams(teams) // if it fails, the choice lasts until the app quits
-		t.update()
-	}
-}
-
-// addTeamMenu adds the My teams menu to menu, with teams checked.
-func addTeamMenu(menu windows.Handle, teams []string) error {
-	submenu, err := win.CreatePopupMenu()
-	if err != nil {
-		return err
-	}
-	for _, item := range teamItems(teams) {
-		flags := uint32(win.MF_STRING)
-		if item.checked {
-			flags |= win.MF_CHECKED
-		}
-		if item.off {
-			flags |= win.MF_GRAYED
-		}
-		if item.newColumn {
-			flags |= win.MF_MENUBREAK
-		}
-		if err := win.AppendMenu(submenu, flags, uintptr(item.id), item.text); err != nil {
-			win.DestroyMenu(submenu)
-			return err
-		}
-	}
-	// From here on, menu owns submenu and frees it.
-	if err := win.AppendMenu(menu, win.MF_POPUP, uintptr(submenu), fmt.Sprintf("My teams (up to %d)", maxTeams)); err != nil {
-		win.DestroyMenu(submenu)
-		return err
-	}
-	return nil
 }

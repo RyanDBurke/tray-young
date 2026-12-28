@@ -24,6 +24,7 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 - **The popup shows one day at a time** (#19): yesterday, today or tomorrow. It always opens on today, even in the morning, so seeing last night's scores takes a click.
 - **The icon is always the orange basketball** (#15). It used to be a gray outline when no game was on (#5), but one look is simpler and easier to recognize. A dot for live games would cover much of a 16-pixel icon, and resting the mouse on it already shows what's on.
 - **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback. It has a look of its own, a scoreboard of tiles (#15).
+- **The app draws its own menu** (#20). Windows' menus close after every pick, so choosing three teams took three trips, and they can't look like the popup. The cost is that screen readers can't read it, which was accepted.
 - **The 30 teams and their colors are built in** (#8), in `games.Teams`. The menu needs them without a connection, and a test checks that each color can be read. ESPN's own colors change now and then.
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
@@ -39,7 +40,7 @@ tray-young/
 │   │                    the 30 teams and their colors (#8)
 │   ├── refresh/         when to fetch next; keeps the last good scores (#4)
 │   ├── art/             the basketball and star drawings, at any size
-│   ├── tray/            icon and menu (#5), popup (#6, #15, #19), team menu (#8)
+│   ├── tray/            icon (#5), popup (#6, #15, #19), menu (#8, #20)
 │   │   └── font/        the popup's font and its license (#15)
 │   ├── settings/        what the user has chosen: their teams (#8)
 │   └── win/             Windows API calls missing from x/sys/windows
@@ -113,8 +114,6 @@ The three days are fetched separately, one request at a time and today's first. 
 - **The icon is pinned outside the `^` overflow area once**, by setting `IsPromoted` where Windows records the icon (`HKCU\Control Panel\NotifyIconSettings`). That's undocumented, so if it stops working the icon just starts in the overflow. The pinned exe's path is kept in `HKCU\Software\TrayYoung`, so a user's later choice sticks, and an exe that has moved, which Windows takes for a new one, is pinned again.
 - **The first text is the app's name.** Windows gives screen readers an icon's first text and its current one together, as in "Tray Young 2 live, 1 final".
 - **Its text starts with today's games of the user's teams**: "LAL 88, PHX 91, Q3 4:44. 2 live, 1 final". Windows allows 127 characters, so teams are abbreviated, and games that don't fit are left out.
-- **The My teams menu** has two columns, so that it fits on the screen. Picking a team adds or removes it, and None removes them all. **There can be 3**, so that each can have a row in the popup; then the other teams are gray. Windows closes the menu after each pick; #20 gives it its own look.
-- **Dark menus** use functions in `uxtheme.dll` that aren't documented. If they're missing, the menu is light.
 - **One copy at a time**, by the mutex `Local\TrayYoung`. A second one exits without a word.
 
 ## The popup
@@ -135,8 +134,21 @@ The three days are fetched separately, one request at a time and today's first. 
 - **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup never takes the focus, not even when it's clicked, so the overflow area stays open too.
 - **Closing:** a timer that only runs while the popup is open closes it once the mouse has been off both the icon and the popup for 300 ms, which is enough to cross the gap between them. With the mouse, `NIN_POPUPCLOSE` is ignored: it comes as soon as the mouse leaves the icon, even if it's on its way to the popup. For the keyboard, the popup closes on that message, or when another window comes to the front.
 - **No flicker:** it's drawn out of sight and copied to the window in one step, and only when a row has changed.
-- **It follows** the taskbar's scaling and the light or dark setting for apps, which menus use too. The taskbar's own color is a separate setting.
+- **It follows** the taskbar's scaling and the light or dark setting for apps. The taskbar's own color is a separate setting.
 - **If it can't be made or shown**, the icon gets `NIF_SHOWTIP` back, and Windows shows the summary.
+
+## The menu
+
+A right-click on the icon opens it (#20). It's a window like the popup, as wide as it and drawn by the same `painter`. In `internal/tray`, `menu.go` has the layout, the keys and what a pick does to the teams, `menudraw.go` draws it, and `menuwindow.go` is the window.
+
+- **All 30 teams are in a grid**, by abbreviation. The name of the one the mouse or keyboard is on is at the top right. The user's have the border and star that their games have in the popup.
+- **There can be 3 teams**, so that each can have a row in the popup. Then the others are faded and can't be picked.
+- **It stays open while teams are picked**, and each pick is saved right away, so the button isn't called Save or Done. Esc or a click elsewhere closes it.
+- **See games goes to the popup**, to see the picks right away. It's where the popup's Today is, and looks the same, so with the taskbar at the bottom the mouse is already on the popup. Where it isn't, or if the keyboard picked See games, the popup stays until another window comes to the front. **Quit app** says "app" because a plain Quit looked like the way out of the menu.
+- **Start with Windows** is there but dimmed, and does nothing until #9.
+- **Keys:** the arrows and Tab move, and Space or Enter picks. There's an outline around the item they're on, since its fill alone is too faint to follow.
+- **It takes the focus**, unlike the popup: that's how it gets keys, and how it knows that the user clicked elsewhere. It's hidden with `ShowWindow`, which gives the focus to another window. `SetWindowPos` would leave it with the hidden menu.
+- **If it can't be shown or doesn't get the focus**, one of Windows' own menus opens instead, with only Quit, so that the user can always quit.
 
 ## Settings
 

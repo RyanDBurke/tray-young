@@ -26,6 +26,7 @@ var (
 const (
 	WM_NULL          = 0x0000
 	WM_DESTROY       = 0x0002
+	WM_ACTIVATE      = 0x0006 // the window got or lost the focus; see WA_INACTIVE
 	WM_PAINT         = 0x000F
 	WM_CLOSE         = 0x0010
 	WM_ERASEBKGND    = 0x0014
@@ -33,14 +34,20 @@ const (
 	WM_MOUSEACTIVATE = 0x0021
 	WM_CONTEXTMENU   = 0x007B
 	WM_DISPLAYCHANGE = 0x007E
+	WM_KEYDOWN       = 0x0100
 	WM_TIMER         = 0x0113
+	WM_MOUSEMOVE     = 0x0200
 	WM_LBUTTONDOWN   = 0x0201
+	WM_MOUSELEAVE    = 0x02A3 // see TrackMouseLeave
 	WM_DPICHANGED    = 0x02E0
 	WM_APP           = 0x8000 // the first number free for a program's own messages
 )
 
 // MA_NOACTIVATE answers WM_MOUSEACTIVATE: the click mustn't take the focus.
 const MA_NOACTIVATE = 3
+
+// WA_INACTIVE is the low half of WM_ACTIVATE's wParam when the focus was lost.
+const WA_INACTIVE = 0
 
 // POINT is a screen position in pixels.
 type POINT struct {

@@ -13,6 +13,7 @@ var (
 	procLoadCursorW            = user32.NewProc("LoadCursorW")
 	procMonitorFromRect        = user32.NewProc("MonitorFromRect")
 	procSetWindowPos           = user32.NewProc("SetWindowPos")
+	procShowWindow             = user32.NewProc("ShowWindow")
 	procUpdateWindow           = user32.NewProc("UpdateWindow")
 	procShellNotifyIconGetRect = shell32.NewProc("Shell_NotifyIconGetRect")
 )
@@ -25,12 +26,8 @@ const (
 	wsExToolWindow = 0x00000080 // no taskbar button, and not in Alt+Tab
 	wsExNoActivate = 0x08000000 // clicking it doesn't take the focus
 
-	swpNoSize     = 0x0001
-	swpNoMove     = 0x0002
-	swpNoZOrder   = 0x0004
 	swpNoActivate = 0x0010
 	swpShowWindow = 0x0040
-	swpHideWindow = 0x0080
 
 	hwndTopmost             = ^uintptr(0) // the handle value -1
 	monitorDefaultToNearest = 2
@@ -86,9 +83,13 @@ func rectangle(r windows.Rect) image.Rectangle {
 }
 
 // CreatePopupWindow makes a window for a popup, hidden for now. It stays on top
-// of other windows and never takes the focus. wndProc gets its messages, as
-// made by windows.NewCallback.
-func CreatePopupWindow(className *uint16, instance windows.Handle, wndProc uintptr) (windows.HWND, error) {
+// of other windows. Unless takesFocus is set, it never takes the focus, so it
+// gets no keys. wndProc gets its messages, as made by windows.NewCallback.
+func CreatePopupWindow(className *uint16, instance windows.Handle, takesFocus bool, wndProc uintptr) (windows.HWND, error) {
+	style := uintptr(wsExTopmost | wsExToolWindow)
+	if !takesFocus {
+		style |= wsExNoActivate
+	}
 	// Without a pointer of its own, the popup would keep whichever one was there,
 	// such as the loading one. If this fails, it does.
 	arrow, _, _ := procLoadCursorW.Call(0, idcArrow)
@@ -101,7 +102,7 @@ func CreatePopupWindow(className *uint16, instance windows.Handle, wndProc uintp
 	}); err != nil {
 		return 0, err
 	}
-	r, _, err := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate,
+	r, _, err := procCreateWindowExW.Call(style,
 		uintptr(unsafe.Pointer(className)), 0, wsPopup, 0, 0, 0, 0, 0, 0, uintptr(instance), 0)
 	if r == 0 {
 		return 0, callErr("CreateWindowExW", err)
@@ -128,8 +129,8 @@ func ShowPopup(hwnd windows.HWND, r image.Rectangle) error {
 	return nil
 }
 
-// HidePopup hides a popup.
+// HidePopup hides a popup. If it has the focus, another window gets it.
+// SetWindowPos would leave it with the hidden one, and the user's keys with it.
 func HidePopup(hwnd windows.HWND) {
-	procSetWindowPos.Call(uintptr(hwnd), 0, 0, 0, 0, 0,
-		swpNoSize|swpNoMove|swpNoZOrder|swpNoActivate|swpHideWindow)
+	procShowWindow.Call(uintptr(hwnd), windows.SW_HIDE)
 }

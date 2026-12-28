@@ -15,7 +15,6 @@ var (
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
 	shell32  = windows.NewLazySystemDLL("shell32.dll")
 	user32   = windows.NewLazySystemDLL("user32.dll")
-	uxtheme  = windows.NewLazySystemDLL("uxtheme.dll")
 )
 
 // callErr turns the error from a failed proc.Call into a Go error that names

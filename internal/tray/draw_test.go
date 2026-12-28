@@ -26,6 +26,8 @@ func TestColors(t *testing.T) {
 			{"dimmed text on a live game", p.dim, p.fill, 4.5},
 			{"the outline of an upcoming game", p.upcoming, p.back, 3},
 			{"the clock", tagText, tagFill, 4.5},
+			{"See games", p.back, p.text, 4.5},
+			{"Clear teams, when there are none", p.dim, p.fill, 4.5},
 		} {
 			if got := contrast(tt.a, tt.b); got < tt.least {
 				t.Errorf("%s, %s: the contrast is %.2f, want %.1f", name, tt.what, got, tt.least)
@@ -93,12 +95,16 @@ func TestTextFits(t *testing.T) {
 			for _, text := range []string{"10:30 PM", "Final/2OT", "Postponed", "Canceled", games.LeaguePass, "Prime Video", "ABC/ESPN"} {
 				fits(f.small, text, room)
 			}
-			for _, name := range dayNames {
+			for _, name := range append([]string{"Clear teams", "See games", "Quit app"}, dayNames[:]...) {
 				fits(f.day, name, (s(popupWidth)-2*s(pad))/int(dayCount)-3*s(daysPad))
 			}
 			inside := s(popupWidth) - 2*s(pad)
 			fits(f.small, "Schedule from 10:30 PM. 15 games couldn't be read", inside-2*s(messagePad))
 			fits(f.notice, "Getting yesterday's games…", inside)
+			head := inside - 2*s(menuHeadPad) - c.TextSize(f.notice, "My teams").X - s(pad)
+			for _, team := range games.Teams {
+				fits(f.day, team.Name, head)
+			}
 			for _, digit := range strings.Split("0123456789", "") {
 				fits(f.score, digit, f.digit)
 			}

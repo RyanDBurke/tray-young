@@ -57,8 +57,9 @@ func TrayIconSize() int {
 	return int(size)
 }
 
-// LightApps reports whether programs are light, which menus follow. That's
-// separate from the taskbar's own light or dark setting.
+// LightApps reports whether programs are light, which the popup
+// and the menu follow. That's separate from the taskbar's own light or dark
+// setting.
 func LightApps() bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER,
 		`Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE)
