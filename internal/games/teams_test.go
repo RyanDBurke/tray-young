@@ -22,9 +22,9 @@ func TestTeams(t *testing.T) {
 		}
 		seen[team.Abbr], seen[team.Name] = true, true
 
-		text := color.RGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF}
+		text := color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF}
 		if team.BlackText {
-			text = color.RGBA{A: 0xFF}
+			text = color.NRGBA{A: 0xFF}
 		}
 		// 4.5 is what WCAG, the web's accessibility standard, asks for.
 		if got := contrast(text, team.Color); got < 4.5 {
@@ -43,8 +43,8 @@ func TestTeams(t *testing.T) {
 
 // contrast is how far apart two colors' brightness is, from 1 to 21, as WCAG
 // defines it.
-func contrast(a, b color.RGBA) float64 {
-	brightness := func(c color.RGBA) float64 {
+func contrast(a, b color.NRGBA) float64 {
+	brightness := func(c color.NRGBA) float64 {
 		part := func(v uint8) float64 {
 			s := float64(v) / 255
 			if s <= 0.04045 {

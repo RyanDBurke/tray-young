@@ -30,6 +30,10 @@ type Team struct {
 	Name string // such as "Golden State Warriors"
 }
 
+// LeaguePass is a Game's Network when it isn't on national TV and the NBA's own
+// service has it.
+const LeaguePass = "League Pass"
+
 // Game is one game, as of the last time it was fetched.
 type Game struct {
 	Away, Home Team
@@ -37,6 +41,10 @@ type Game struct {
 
 	Tipoff    time.Time // in UTC
 	TipoffTBD bool      // the day is set but the time isn't, so ignore Tipoff's time
+
+	// Where to watch it: a national network, LeaguePass, or empty if neither is
+	// known. A game on more than one has them all, as in "ABC/ESPN".
+	Network string
 
 	// Only set once a game is Live or Final.
 	AwayScore, HomeScore int

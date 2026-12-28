@@ -39,13 +39,6 @@ const (
 	iconID = 1
 )
 
-// look is everything that decides what the icon's picture is.
-type look struct {
-	gamesOn      bool
-	size         int
-	lightTaskbar bool
-}
-
 // tray is the running tray. Only its own thread touches it, apart from latest.
 type tray struct {
 	hwnd   windows.HWND
@@ -54,8 +47,8 @@ type tray struct {
 
 	added    bool // the icon is in the tray
 	icon     windows.Handle
-	look     look // what icon shows
-	pinTries int  // left
+	iconSize int // in pixels
+	pinTries int // left
 
 	popup    popup
 	menuOpen bool
@@ -177,7 +170,7 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 	case win.WM_SETTINGCHANGE, win.WM_DISPLAYCHANGE, win.WM_DPICHANGED:
 		t.closePopup()                     // its colors, size and place may be wrong now
 		t.popup.failed = t.popup.hwnd == 0 // if showing it failed, it may work now
-		t.update()                         // the taskbar's color or size may be different
+		t.update()                         // the icon's size may be different
 		return 0
 	case win.WM_CLOSE:
 		win.DestroyWindow(hwnd)
@@ -210,11 +203,11 @@ func (t *tray) setUp() {
 // update brings the icon and its text up to date, adding it if it isn't there.
 func (t *tray) update() {
 	now := time.Now()
-	text, on := appName, false
+	text := appName
 	if s := t.latest.Load(); s != nil {
-		text, on = summary(*s, now, clockText, t.teams), gamesOn(*s, now)
+		text = summary(*s, now, clockText, t.teams)
 	}
-	t.draw(look{gamesOn: on, size: win.TrayIconSize(), lightTaskbar: win.LightTaskbar()})
+	t.draw(win.TrayIconSize())
 
 	if !t.added {
 		t.add()
@@ -293,21 +286,17 @@ func (t *tray) iconRect() (image.Rectangle, error) {
 	return win.NotifyIconRect(t.hwnd, iconID)
 }
 
-// draw makes the icon's picture, unless it already looks like that.
-func (t *tray) draw(l look) {
-	if t.icon != 0 && l == t.look {
+// draw makes the icon's picture, unless it already has that size.
+func (t *tray) draw(size int) {
+	if t.icon != 0 && size == t.iconSize {
 		return
 	}
-	img := art.Outline(l.size, l.lightTaskbar)
-	if l.gamesOn {
-		img = art.Ball(l.size)
-	}
-	icon, err := win.CreateIcon(img)
+	icon, err := win.CreateIcon(art.Ball(size))
 	if err != nil {
 		return // keep the old one, and try again at the next update
 	}
 	win.DestroyIcon(t.icon) // the tray has its own copy
-	t.icon, t.look = icon, l
+	t.icon, t.iconSize = icon, size
 }
 
 // add puts the icon in the tray. Its first text is the app's name, because

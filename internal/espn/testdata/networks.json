@@ -1,0 +1,393 @@
+{
+ "events": [
+  {
+   "id": "401909097",
+   "date": "2026-12-25T17:00Z",
+   "name": "San Antonio Spurs at New York Knicks",
+   "shortName": "SA @ NY",
+   "competitions": [
+    {
+     "id": "401909097",
+     "date": "2026-12-25T17:00Z",
+     "timeValid": true,
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "ABC",
+        "ESPN"
+       ]
+      }
+     ],
+     "competitors": [
+      {
+       "id": "18",
+       "homeAway": "home",
+       "team": {
+        "id": "18",
+        "abbreviation": "NY",
+        "displayName": "New York Knicks",
+        "color": "1d428a",
+        "alternateColor": "f58426"
+       },
+       "score": "91"
+      },
+      {
+       "id": "24",
+       "homeAway": "away",
+       "team": {
+        "id": "24",
+        "abbreviation": "SA",
+        "displayName": "San Antonio Spurs",
+        "color": "000000",
+        "alternateColor": "c4ced4"
+       },
+       "score": "93"
+      }
+     ],
+     "status": {
+      "clock": 720,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910193",
+   "date": "2026-12-27T01:00Z",
+   "name": "Phoenix Suns at Dallas Mavericks",
+   "shortName": "PHX @ DAL",
+   "competitions": [
+    {
+     "id": "401910193",
+     "date": "2026-12-27T01:00Z",
+     "timeValid": true,
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "NBA TV"
+       ]
+      },
+      {
+       "market": "home",
+       "names": [
+        "KFAA-TV",
+        "MavsTV"
+       ]
+      },
+      {
+       "market": "away",
+       "names": [
+        "Suns Live",
+        "Arizona's Family CBS5"
+       ]
+      }
+     ],
+     "competitors": [
+      {
+       "id": "6",
+       "homeAway": "home",
+       "team": {
+        "id": "6",
+        "abbreviation": "DAL",
+        "displayName": "Dallas Mavericks",
+        "color": "0064b1",
+        "alternateColor": "bbc4ca"
+       },
+       "score": "117"
+      },
+      {
+       "id": "21",
+       "homeAway": "away",
+       "team": {
+        "id": "21",
+        "abbreviation": "PHX",
+        "displayName": "Phoenix Suns",
+        "color": "29127a",
+        "alternateColor": "e56020"
+       },
+       "score": "109"
+      }
+     ],
+     "status": {
+      "clock": 720,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910210",
+   "date": "2026-12-29T03:30Z",
+   "name": "Minnesota Timberwolves at Denver Nuggets",
+   "shortName": "MIN @ DEN",
+   "competitions": [
+    {
+     "id": "401910210",
+     "date": "2026-12-29T03:30Z",
+     "timeValid": true,
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "NBC"
+       ]
+      },
+      {
+       "market": "away",
+       "names": [
+        "DAZN MIN"
+       ]
+      }
+     ],
+     "competitors": [
+      {
+       "id": "7",
+       "homeAway": "home",
+       "team": {
+        "id": "7",
+        "abbreviation": "DEN",
+        "displayName": "Denver Nuggets",
+        "color": "0e2240",
+        "alternateColor": "fec524"
+       },
+       "score": "0"
+      },
+      {
+       "id": "16",
+       "homeAway": "away",
+       "team": {
+        "id": "16",
+        "abbreviation": "MIN",
+        "displayName": "Minnesota Timberwolves",
+        "color": "266092",
+        "alternateColor": "79bc43"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Mon, December 28th at 10:30 PM EST",
+       "shortDetail": "12/28 - 10:30 PM EST"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910209",
+   "date": "2026-12-29T02:00Z",
+   "name": "Golden State Warriors at Phoenix Suns",
+   "shortName": "GS @ PHX",
+   "competitions": [
+    {
+     "id": "401910209",
+     "date": "2026-12-29T02:00Z",
+     "timeValid": true,
+     "broadcasts": [
+      {
+       "market": "away",
+       "names": [
+        "NBA League Pass"
+       ]
+      },
+      {
+       "market": "home",
+       "names": [
+        "Arizona's Family CBS5",
+        "Suns Live",
+        "KPHE",
+        "KPHO"
+       ]
+      }
+     ],
+     "competitors": [
+      {
+       "id": "21",
+       "homeAway": "home",
+       "team": {
+        "id": "21",
+        "abbreviation": "PHX",
+        "displayName": "Phoenix Suns",
+        "color": "29127a",
+        "alternateColor": "e56020"
+       },
+       "score": "0"
+      },
+      {
+       "id": "9",
+       "homeAway": "away",
+       "team": {
+        "id": "9",
+        "abbreviation": "GS",
+        "displayName": "Golden State Warriors",
+        "color": "fdb927",
+        "alternateColor": "1d428a"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Mon, December 28th at 9:00 PM EST",
+       "shortDetail": "12/28 - 9:00 PM EST"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910348",
+   "date": "2027-01-16T01:30Z",
+   "name": "Washington Wizards at Houston Rockets",
+   "shortName": "WSH @ HOU",
+   "competitions": [
+    {
+     "id": "401910348",
+     "date": "2027-01-16T01:30Z",
+     "timeValid": true,
+     "broadcasts": [
+      {
+       "market": "away",
+       "names": [
+        "MNMT"
+       ]
+      }
+     ],
+     "competitors": [
+      {
+       "id": "10",
+       "homeAway": "home",
+       "team": {
+        "id": "10",
+        "abbreviation": "HOU",
+        "displayName": "Houston Rockets",
+        "color": "ce0e2d",
+        "alternateColor": "000000"
+       },
+       "score": "0"
+      },
+      {
+       "id": "27",
+       "homeAway": "away",
+       "team": {
+        "id": "27",
+        "abbreviation": "WSH",
+        "displayName": "Washington Wizards",
+        "color": "e31837",
+        "alternateColor": "002b5c"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Fri, January 15th at 8:30 PM EST",
+       "shortDetail": "1/15 - 8:30 PM EST"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "401910343",
+   "date": "2027-01-16T00:00Z",
+   "name": "Golden State Warriors at Atlanta Hawks",
+   "shortName": "GS @ ATL",
+   "competitions": [
+    {
+     "id": "401910343",
+     "date": "2027-01-16T00:00Z",
+     "timeValid": true,
+     "broadcasts": [],
+     "competitors": [
+      {
+       "id": "1",
+       "homeAway": "home",
+       "team": {
+        "id": "1",
+        "abbreviation": "ATL",
+        "displayName": "Atlanta Hawks",
+        "color": "c8102e",
+        "alternateColor": "fdb927"
+       },
+       "score": "0"
+      },
+      {
+       "id": "9",
+       "homeAway": "away",
+       "team": {
+        "id": "9",
+        "abbreviation": "GS",
+        "displayName": "Golden State Warriors",
+        "color": "fdb927",
+        "alternateColor": "1d428a"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Fri, January 15th at 7:00 PM EST",
+       "shortDetail": "1/15 - 7:00 PM EST"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

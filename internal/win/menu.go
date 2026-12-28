@@ -17,6 +17,7 @@ var (
 // Menu flags.
 const (
 	MF_STRING       = 0x0000
+	MF_GRAYED       = 0x0001 // it can't be picked
 	MF_CHECKED      = 0x0008
 	MF_POPUP        = 0x0010 // it opens another menu
 	MF_MENUBREAK    = 0x0040 // it starts a new column

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,8 +25,9 @@ type event struct {
 }
 
 type competition struct {
-	TimeValid   *bool        `json:"timeValid"` // a pointer, to tell false from missing
-	Competitors []competitor `json:"competitors"`
+	TimeValid   *bool           `json:"timeValid"`  // a pointer, to tell false from missing
+	Broadcasts  json.RawMessage `json:"broadcasts"` // see network
+	Competitors []competitor    `json:"competitors"`
 	Status      struct {
 		DisplayClock string `json:"displayClock"`
 		Period       int    `json:"period"`
@@ -93,6 +95,7 @@ func parseGame(raw json.RawMessage) (games.Game, error) {
 		return g, err
 	}
 	g.TipoffTBD = c.TimeValid != nil && !*c.TimeValid
+	g.Network = network(c.Broadcasts)
 
 	if g.State, err = parseState(c.Status.Type.State, c.Status.Type.Name, c.Status.Type.Completed); err != nil {
 		return g, err
@@ -129,6 +132,35 @@ func parseGame(raw json.RawMessage) (games.Game, error) {
 		g.Halftime = c.Status.Type.Name == "STATUS_HALFTIME"
 	}
 	return g, nil
+}
+
+// network returns where to watch a game, for games.Game. Anything odd counts as
+// not known, since a game is worth showing without it. Local channels are left
+// out.
+func network(raw json.RawMessage) string {
+	var broadcasts []struct {
+		Market string   `json:"market"` // national, home or away
+		Names  []string `json:"names"`
+	}
+	// If this fails, it has still read what it could.
+	_ = json.Unmarshal(raw, &broadcasts)
+
+	var national []string
+	leaguePass := false
+	for _, b := range broadcasts {
+		for _, name := range b.Names {
+			switch {
+			case name == "NBA League Pass": // listed as if it were the away team's
+				leaguePass = true
+			case b.Market == "national" && name != "" && !slices.Contains(national, name):
+				national = append(national, name)
+			}
+		}
+	}
+	if len(national) == 0 && leaguePass {
+		return games.LeaguePass
+	}
+	return strings.Join(national, "/")
 }
 
 // usualAbbrs has the teams whose abbreviation in the feed isn't the usual

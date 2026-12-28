@@ -35,20 +35,17 @@ func TestBall(t *testing.T) {
 	}
 }
 
-// The two looks must differ by more than color, and the outline must stay
-// visible at the smallest sizes.
-func TestOutline(t *testing.T) {
-	for _, size := range sizes {
-		for _, light := range []bool{false, true} {
-			img := Outline(size, light)
-			if share := solid(img) * 100 / (size * size); share < 15 || share > 55 {
-				t.Errorf("size %d, light %v: %d%% is filled", size, light, share)
-			}
-			for i := 0; i < len(img.Pix); i += 4 {
-				if p := img.Pix[i:]; p[3] != 0 && (p[0] != p[1] || p[1] != p[2] || light != (p[0] < 128)) {
-					t.Fatalf("size %d, light %v: has a pixel of %v", size, light, p[:4])
-				}
-			}
+func TestStar(t *testing.T) {
+	for _, size := range []int{14, 21, 28, 42} {
+		img := Star(size)
+		if img.Bounds() != image.Rect(0, 0, size, size) {
+			t.Errorf("size %d: got %v", size, img.Bounds())
+		}
+		if share := solid(img) * 100 / (size * size); share < 25 || share > 50 {
+			t.Errorf("size %d: %d%% is filled", size, share)
+		}
+		if c := img.NRGBAAt(size/2, size/2); c.A != 255 || c.R < 200 || c.G < 200 || c.B > 50 {
+			t.Errorf("size %d: the middle is %v, want yellow", size, c)
 		}
 	}
 }

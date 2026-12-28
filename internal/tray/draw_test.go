@@ -1,0 +1,139 @@
+package tray
+
+import (
+	"image/color"
+	"math"
+	"strings"
+	"testing"
+
+	"github.com/RyanDBurke/tray-young/internal/games"
+	"github.com/RyanDBurke/tray-young/internal/win"
+)
+
+// Text needs a contrast of 4.5 to be easy to read, and other parts 3 to be easy
+// to see.
+func TestColors(t *testing.T) {
+	yellow := color.NRGBA{R: 0xF6, G: 0xE9, A: 0xFF} // the star
+	for name, p := range map[string]palette{"dark": darkPalette, "light": lightPalette} {
+		for _, tt := range []struct {
+			what  string
+			a, b  color.NRGBA
+			least float64
+		}{
+			{"text", p.text, p.back, 4.5},
+			{"text on a live game", p.text, p.fill, 4.5},
+			{"dimmed text", p.dim, p.back, 4.5},
+			{"dimmed text on a live game", p.dim, p.fill, 4.5},
+			{"the outline of an upcoming game", p.upcoming, p.back, 3},
+			{"the clock", tagText, tagFill, 4.5},
+		} {
+			if got := contrast(tt.a, tt.b); got < tt.least {
+				t.Errorf("%s, %s: the contrast is %.2f, want %.1f", name, tt.what, got, tt.least)
+			}
+		}
+		// The star needs an outline where it's too close to what's behind it.
+		if edge := p.starLine; edge.A == 0 {
+			edge = yellow
+			if got := contrast(edge, p.back); got < 3 {
+				t.Errorf("%s: the star has no outline, and a contrast of %.2f", name, got)
+			}
+		} else if contrast(edge, p.back) < 3 || contrast(edge, yellow) < 3 {
+			t.Errorf("%s: the star's outline doesn't stand out", name)
+		}
+		if clear, faint := contrast(p.upcoming, p.back), contrast(p.over, p.back); faint >= clear*2/3 {
+			t.Errorf("%s: the outline of a game that's over is %.2f, too close to an upcoming one's %.2f", name, faint, clear)
+		}
+	}
+}
+
+// contrast is how different two colors are in brightness, by WCAG's formula.
+func contrast(a, b color.NRGBA) float64 {
+	brightness := func(c color.NRGBA) (sum float64) {
+		for i, v := range []uint8{c.R, c.G, c.B} {
+			part := float64(v) / 255
+			if part <= 0.03928 {
+				part /= 12.92
+			} else {
+				part = math.Pow((part+0.055)/1.055, 2.4)
+			}
+			sum += part * []float64{0.2126, 0.7152, 0.0722}[i]
+		}
+		return sum
+	}
+	x, y := brightness(a), brightness(b)
+	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+}
+
+// The widest texts fit where they go, in the real fonts.
+func TestTextFits(t *testing.T) {
+	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+		f, err := makeFonts(dpi)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.delete()
+		s := func(size int) int { return scale(size, dpi) }
+		half := (s(popupWidth)-2*s(pad)-s(tileGap))/2 - 2*s(tilePad)
+		sides := s(chipWidth) + 2*s(scoreGap) + scoreDigits*f.digit + s(arrowWidth)
+		room := half - sides - s(starGap) - s(starSize) - s(networkMargin)
+
+		if err := win.Measure(func(c win.Canvas) {
+			fits := func(font win.Font, text string, room int) {
+				t.Helper()
+				if got := c.TextSize(font, text).X; got > room {
+					t.Errorf("%d DPI: %q is %d wide, and there's room for %d", dpi, text, got, room)
+				}
+			}
+			for _, team := range games.Teams {
+				fits(f.small, team.Abbr, s(chipWidth)-2)
+			}
+			for _, clock := range []string{"Halftime", "End 2OT", "Q3 12:00", "2OT 4:44"} {
+				fits(f.tag, clock, room-2*s(tagPad))
+			}
+			for _, text := range []string{"10:30 PM", "Final/2OT", "Postponed", "Canceled", games.LeaguePass, "Prime Video", "ABC/ESPN"} {
+				fits(f.small, text, room)
+			}
+			for _, name := range dayNames {
+				fits(f.day, name, (s(popupWidth)-2*s(pad))/int(dayCount)-3*s(daysPad))
+			}
+			inside := s(popupWidth) - 2*s(pad)
+			fits(f.small, "Schedule from 10:30 PM. 15 games couldn't be read", inside-2*s(messagePad))
+			fits(f.notice, "Getting yesterday's games…", inside)
+			for _, digit := range strings.Split("0123456789", "") {
+				fits(f.score, digit, f.digit)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Windows uses another font, without a word, when it doesn't know a name.
+func TestFontNames(t *testing.T) {
+	f, err := makeFonts(192)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.delete()
+	const text = "Getting yesterday's games"
+	width := func(font win.Font) (width int) {
+		if err := win.Measure(func(c win.Canvas) { width = c.TextSize(font, text).X }); err != nil {
+			t.Fatal(err)
+		}
+		return width
+	}
+	for _, tt := range []struct {
+		name   string
+		font   win.Font
+		weight int
+	}{{semiBoldName, f.small, 600}, {boldName, f.tag, 700}} {
+		other, err := win.NewFont("No such font", tt.weight, scale(14, 192))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer other.Delete()
+		if got, not := width(tt.font), width(other); got >= not {
+			t.Errorf("%s: the text is %d wide, and %d in a font that isn't condensed", tt.name, got, not)
+		}
+	}
+}

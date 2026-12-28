@@ -43,10 +43,11 @@ type ICONINFO struct {
 // CreateIcon makes a Windows icon of img. Free it with DestroyIcon.
 func CreateIcon(img *image.NRGBA) (windows.Handle, error) {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
-	bits, err := createBitmap(w, h, bgra(img))
+	bits, pixels, err := newBitmap(w, h)
 	if err != nil {
 		return 0, err
 	}
+	copy(pixels, bgra(img))
 	defer procDeleteObject.Call(uintptr(bits))
 
 	// The mask bitmap: 1 bit per pixel, all zero. With a 32-bit color bitmap,
@@ -71,11 +72,11 @@ func DestroyIcon(icon windows.Handle) {
 	procDestroyIcon.Call(uintptr(icon))
 }
 
-// createBitmap makes a 32-bit bitmap from w×h pixels of 4 bytes each, top row
-// first.
-func createBitmap(w, h int, pixels []byte) (windows.Handle, error) {
-	if w <= 0 || h <= 0 || len(pixels) != w*h*4 {
-		return 0, fmt.Errorf("createBitmap: %d bytes for %d×%d", len(pixels), w, h)
+// newBitmap makes a 32-bit bitmap, all zero. Its pixels are 4 bytes each, top row
+// first, and can be written until it's freed with DeleteObject.
+func newBitmap(w, h int) (bitmap windows.Handle, pixels []byte, err error) {
+	if w <= 0 || h <= 0 {
+		return 0, nil, fmt.Errorf("newBitmap: %d×%d", w, h)
 	}
 	// A negative height means rows run top to bottom, matching Go images.
 	bi := BITMAPINFOHEADER{Width: int32(w), Height: -int32(h), Planes: 1, BitCount: 32}
@@ -84,10 +85,9 @@ func createBitmap(w, h int, pixels []byte) (windows.Handle, error) {
 	bmp, _, err := procCreateDIBSection.Call(0, uintptr(unsafe.Pointer(&bi)), 0,
 		uintptr(unsafe.Pointer(&bits)), 0, 0)
 	if bmp == 0 || bits == nil {
-		return 0, callErr("CreateDIBSection", err)
+		return 0, nil, callErr("CreateDIBSection", err)
 	}
-	copy(unsafe.Slice((*byte)(bits), len(pixels)), pixels)
-	return windows.Handle(bmp), nil
+	return windows.Handle(bmp), unsafe.Slice((*byte)(bits), w*h*4), nil
 }
 
 // bgra returns img's pixels, top row first, as blue, green, red, alpha bytes:

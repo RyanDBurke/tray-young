@@ -1,6 +1,7 @@
 package tray
 
 import (
+	"fmt"
 	"slices"
 
 	"golang.org/x/sys/windows"
@@ -16,20 +17,29 @@ const (
 	menuNoTeam = 100 // clears them all; the teams follow, in the order of games.Teams
 )
 
+// maxTeams is how many teams the user can have. More wouldn't leave room for a row
+// each in the popup.
+const maxTeams = 3
+
 // menuItem is one line of the My teams menu.
 type menuItem struct {
 	id        uint32
 	text      string
 	checked   bool
+	off       bool // it can't be picked now
 	newColumn bool // it starts the second column
 }
 
 // teamItems is the My teams menu: None, then every team, in two columns so that
-// it fits on the screen. The ones in teams are checked.
+// it fits on the screen. The ones in teams are checked. Once
+// there are maxTeams, the others can't be picked.
 func teamItems(teams []string) []menuItem {
 	items := []menuItem{{id: menuNoTeam, text: "None", checked: len(teams) == 0}}
 	for i, t := range games.Teams {
-		items = append(items, menuItem{id: menuNoTeam + 1 + uint32(i), text: t.Name, checked: slices.Contains(teams, t.Abbr)})
+		checked := slices.Contains(teams, t.Abbr)
+		items = append(items, menuItem{
+			id: menuNoTeam + 1 + uint32(i), text: t.Name, checked: checked, off: !checked && len(teams) >= maxTeams,
+		})
 	}
 	items[(len(items)+1)/2].newColumn = true
 	return items
@@ -37,7 +47,7 @@ func teamItems(teams []string) []menuItem {
 
 // pickTeams returns the user's teams after a menu item is picked: a team is added
 // or, if it was there, removed, and None removes them all. It reports false if
-// the item isn't in the My teams menu.
+// the item isn't in the My teams menu, or there are maxTeams already.
 func pickTeams(teams []string, id uint32) (now []string, ok bool) {
 	if id == menuNoTeam {
 		return nil, true
@@ -49,14 +59,18 @@ func pickTeams(teams []string, id uint32) (now []string, ok bool) {
 	if slices.Contains(teams, abbr) {
 		return slices.DeleteFunc(slices.Clone(teams), func(t string) bool { return t == abbr }), true
 	}
+	if len(teams) >= maxTeams {
+		return teams, false
+	}
 	return realTeams(append(slices.Clone(teams), abbr)), true
 }
 
 // realTeams returns the teams that exist, each once, in the order of
-// games.Teams. What's in the registry could be anything.
+// games.Teams, and no more than maxTeams. What's in the registry could be
+// anything.
 func realTeams(abbrs []string) (teams []string) {
 	for _, t := range games.Teams {
-		if slices.Contains(abbrs, t.Abbr) {
+		if len(teams) < maxTeams && slices.Contains(abbrs, t.Abbr) {
 			teams = append(teams, t.Abbr)
 		}
 	}
@@ -111,6 +125,9 @@ func addTeamMenu(menu windows.Handle, teams []string) error {
 		if item.checked {
 			flags |= win.MF_CHECKED
 		}
+		if item.off {
+			flags |= win.MF_GRAYED
+		}
 		if item.newColumn {
 			flags |= win.MF_MENUBREAK
 		}
@@ -120,7 +137,7 @@ func addTeamMenu(menu windows.Handle, teams []string) error {
 		}
 	}
 	// From here on, menu owns submenu and frees it.
-	if err := win.AppendMenu(menu, win.MF_POPUP, uintptr(submenu), "My teams"); err != nil {
+	if err := win.AppendMenu(menu, win.MF_POPUP, uintptr(submenu), fmt.Sprintf("My teams (up to %d)", maxTeams)); err != nil {
 		win.DestroyMenu(submenu)
 		return err
 	}

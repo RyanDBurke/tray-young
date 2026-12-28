@@ -2,70 +2,119 @@ package tray
 
 import (
 	"image"
-	"slices"
 	"testing"
-	"unicode/utf8"
 )
 
-// textWidth pretends every letter is 7 pixels wide at 100% scaling.
-func textWidth(dpi int) func(string) int {
-	return func(s string) int { return utf8.RuneCountInString(s) * scale(7, dpi) }
+// night is a view with some games, the first of them of the user's teams, on a
+// screen with room for everything.
+func night(count, mine int, message string) view {
+	v := view{message: message}
+	for i := range count {
+		v.tiles = append(v.tiles, tile{mine: i < mine})
+	}
+	if count == 0 {
+		v.empty = "No games today"
+	}
+	return v.fit(fullRows)
 }
 
 func TestLayOut(t *testing.T) {
-	game := row{cells: [columns]string{"LAL", "88", "PHX", "102", "Q3 4:44"}}
-	l := layOut([]row{game}, false, 15, 96, textWidth(96)).withRows(2, false)
-	if want := image.Pt(l.left[colStatus]+l.width[colStatus]+sidePad, 2*23+daysGap+23+2*edgePad); l.size != want {
-		t.Errorf("size: got %v, want %v", l.size, want)
+	tests := []struct {
+		name                string
+		v                   view
+		height              int // at 100% scaling
+		wide                int
+		lastColumn, lastRow int
+	}{
+		{"none", night(0, 0, ""), 8 + 96 + 8 + 32 + 8, 0, 0, 0},
+		{"one", night(1, 0, ""), 8 + 46 + 8 + 32 + 8, 0, 0, 0},
+		{"one of the user's", night(1, 1, ""), 8 + 46 + 8 + 32 + 8, 1, 0, 0},
+		{"two", night(2, 0, ""), 8 + 46 + 8 + 32 + 8, 0, 1, 0},
+		{"one of two is the user's", night(2, 1, ""), 8 + 96 + 8 + 32 + 8, 1, 0, 1},
+		{"two of the user's", night(3, 2, ""), 8 + 146 + 8 + 32 + 8, 2, 0, 2},
+		{"a message", night(2, 0, "Scores from 8:00 PM"), 8 + 16 + 8 + 46 + 8 + 32 + 8, 0, 1, 0},
+		{"a full day", night(15, 0, ""), 452, 0, 0, 7},
+		{"a full day with one of the user's", night(15, 1, "Scores from 8:00 PM"), 476, 1, 1, 7},
+		{"a full day with three of the user's", night(15, 3, "Scores from 8:00 PM"), 526, 3, 1, 8},
 	}
-	for col := 1; col < columns; col++ {
-		if end := l.left[col-1] + l.width[col-1]; l.left[col] < end+scoreGap {
-			t.Errorf("column %d starts at %d, too close to the one before, which ends at %d", col, l.left[col], end)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := layOut(tt.v, false, 96)
+			if l.size != image.Pt(372, tt.height) {
+				t.Errorf("size: got %v, want 372 by %d", l.size, tt.height)
+			}
+			if len(l.tiles) != len(tt.v.tiles) {
+				t.Fatalf("got %d tiles, want %d", len(l.tiles), len(tt.v.tiles))
+			}
+			for i, box := range l.tiles {
+				width := 176
+				if i < tt.wide {
+					width = 356
+				}
+				if box.Size() != image.Pt(width, 46) {
+					t.Errorf("tile %d is %v, want it %d wide", i, box.Size(), width)
+				}
+			}
+			if n := len(l.tiles); n > 0 {
+				last := l.tiles[n-1].Min.Sub(l.tiles[0].Min)
+				if want := image.Pt(tt.lastColumn*180, tt.lastRow*50); last != want {
+					t.Errorf("the last tile is %v from the first, want %v", last, want)
+				}
+			}
+		})
+	}
+}
+
+// Nothing overlaps or leaves the popup, at any scaling.
+func TestLayOutParts(t *testing.T) {
+	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+		for _, v := range []view{night(0, 0, ""), night(0, 0, "old"), night(1, 1, ""), night(6, 1, "old"), night(15, 0, "old"), night(15, 1, ""), night(15, 3, "")} {
+			for _, onTop := range []bool{false, true} {
+				l := layOut(v, onTop, dpi)
+				parts := append([]image.Rectangle{l.picker}, l.tiles...)
+				for _, box := range []image.Rectangle{l.message, l.empty} {
+					if !box.Empty() {
+						parts = append(parts, box)
+					}
+				}
+				inside := image.Rectangle{Max: l.size}.Inset(scale(pad, dpi))
+				for i, a := range parts {
+					if a.Empty() || !a.In(inside) {
+						t.Errorf("%d DPI, %d games: %v isn't inside %v", dpi, len(v.tiles), a, inside)
+					}
+					for _, b := range parts[:i] {
+						if a.Overlaps(b) {
+							t.Errorf("%d DPI, %d games: %v overlaps %v", dpi, len(v.tiles), a, b)
+						}
+					}
+				}
+				if (v.message == "") != l.message.Empty() || (v.empty == "") != l.empty.Empty() {
+					t.Errorf("%d DPI: the message is at %v and the text for no games at %v", dpi, l.message, l.empty)
+				}
+				if most := roomSize(fullRows, dpi); l.size.X != most.X || l.size.Y > most.Y {
+					t.Errorf("%d DPI, %d games: %v is more than a full day's %v", dpi, len(v.tiles), l.size, most)
+				}
+			}
 		}
-	}
-	// A team has its color on both sides of its abbreviation.
-	if got := l.width[colAway]; got != 3*7+2*chipPad || l.width[colHome] != got {
-		t.Errorf("the teams are %d and %d wide", got, l.width[colHome])
-	}
-	// Every day is as wide, whatever its games are and whether it has any.
-	for name, rows := range map[string][]row{
-		"no games": {{text: "No games yesterday"}},
-		"loading":  {{text: "Getting yesterday's games…"}},
-		"failed":   {{text: "Can't get yesterday's games"}},
-		"shorter":  {{cells: [columns]string{"LAL", "8", "PHX", "9", "Q3"}}},
-		"longer":   {{cells: [columns]string{"LAL", "120", "PHX", "118", "Final/2OT"}}},
-	} {
-		if got := layOut(rows, false, 15, 96, textWidth(96)); got.size.X != l.size.X {
-			t.Errorf("%s: %d wide, want %d", name, got.size.X, l.size.X)
-		}
-	}
-	// It grows for a text that's wider than usual.
-	if got := layOut([]row{{text: string(make([]byte, 100))}}, false, 15, 96, textWidth(96)); got.size.X != 100*7+2*sidePad {
-		t.Errorf("long text: %d wide", got.size.X)
 	}
 }
 
 func TestDays(t *testing.T) {
-	base := layOut(nil, false, 15, 96, textWidth(96))
 	for _, onTop := range []bool{false, true} {
-		l := base.withRows(4, onTop)
-		rows := image.Rect(0, l.top, l.size.X, l.top+4*l.rowHeight)
+		l := layOut(night(4, 0, ""), onTop, 96)
 		for i, box := range l.days {
 			middle := box.Min.Add(box.Max).Div(2)
 			if day, ok := l.dayAt(middle); !ok || day != whichDay(i) {
 				t.Errorf("on top %v: clicking %s gives %v, %v", onTop, dayNames[i], day, ok)
 			}
-			if box.Overlaps(rows) || !box.In(image.Rectangle{Max: l.size}) {
-				t.Errorf("on top %v: %s is at %v, rows at %v, size %v", onTop, dayNames[i], box, rows, l.size)
-			}
-			if (box.Max.Y <= rows.Min.Y) != onTop {
-				t.Errorf("on top %v: %s is on the wrong side", onTop, dayNames[i])
-			}
-			if box.Dx() < 7*len(dayNames[i])+2*dayPad {
-				t.Errorf("%s doesn't fit in %v", dayNames[i], box)
+			if !box.In(l.picker) || box.Dy() != 28 {
+				t.Errorf("on top %v: %s is at %v, in %v", onTop, dayNames[i], box, l.picker)
 			}
 		}
-		for _, at := range []image.Point{{l.size.X / 2, l.top + 1}, {l.size.X / 2, 1}, {1, l.days[0].Min.Y + 1}, {-5, -5}} {
+		if (l.picker.Max.Y <= l.tiles[0].Min.Y) != onTop {
+			t.Errorf("on top %v: the days are at %v", onTop, l.picker)
+		}
+		for _, at := range []image.Point{l.tiles[0].Min, {l.size.X / 2, 1}, {1, l.days[0].Min.Y + 1}, {-5, -5}} {
 			if day, ok := l.dayAt(at); ok {
 				t.Errorf("on top %v: clicking at %v gives %s", onTop, at, dayNames[day])
 			}
@@ -108,19 +157,16 @@ func TestPlace(t *testing.T) {
 // has every game of a full day, and keeps the day selector in the same place
 // whichever day is shown.
 func TestPopupFits(t *testing.T) {
-	textHeights := map[int]int{96: 15, 120: 20, 144: 25, 168: 30, 192: 32, 240: 41, 288: 48} // measured
 	screens := []struct {
 		size   image.Point
 		maxDPI int
 	}{
 		{image.Pt(1366, 768), 120}, {image.Pt(1920, 1080), 192}, {image.Pt(2560, 1440), 240}, {image.Pt(3840, 2160), 288},
 	}
-	game := row{cells: [columns]string{"LAL", "120", "PHX", "118", "Final/2OT"}}
-	// Two lines above the games, for what can go wrong.
-	full := append([]row{{text: "Scores from 8:15 PM"}, {text: "1 game couldn't be read"}}, slices.Repeat([]row{game}, 15)...)
+	const message = "Scores from 8:15 PM. 1 game couldn't be read"
 
 	for _, screen := range screens {
-		for dpi, textHeight := range textHeights {
+		for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
 			if dpi > screen.maxDPI {
 				continue
 			}
@@ -134,29 +180,38 @@ func TestPopupFits(t *testing.T) {
 				"overflow":   {image.Rect(w-400, h-3*bar, w-400+bar, h-2*bar), image.Rect(0, 0, w, h-bar)},
 			} {
 				gap := scale(screenGap, dpi)
-				most, tight := roomForRows(at.work.Dy()-2*gap, textHeight, dpi)
-				if most != fullDay {
-					t.Errorf("%v at %d DPI, %s: room for only %d rows", screen.size, dpi, name, most)
+				rows := roomForRows(at.work.Dy()-2*gap, dpi)
+				// A row for each of the user's games on a full day takes 526 pixels at
+				// 100%, and the gaps 16. The usual 1080p at 200% and 1440p at 250% have
+				// less.
+				if small := at.work.Dy()*96/dpi < 526+16; (rows < fullRows) != small {
+					t.Errorf("%v at %d DPI, %s: room for %d rows", screen.size, dpi, name, rows)
 				}
 				var selector image.Rectangle // on the screen
-				for _, rows := range [][]row{full, full[2:], full[:7], full[2:3], {{text: "No games today"}}} {
-					l := layOut(rows, tight, textHeight, dpi, textWidth(dpi))
-					room, daysOnTop := place(l.withRows(most, false).size, at.icon, at.work, gap)
-					l = l.withRows(len(rows), daysOnTop)
+				for _, v := range []view{
+					night(15, 0, message), night(15, 1, message), night(15, 2, message), night(15, 3, message),
+					night(15, 1, ""), night(7, 0, ""), night(1, 0, ""), night(0, 0, ""),
+				} {
+					v = v.fit(rows)
+					if n := len(v.tiles); n > 0 && v.tiles[n-1].more != "" {
+						t.Errorf("%v at %d DPI, %s: no room for %d games in %d rows", screen.size, dpi, name, len(v.tiles), rows)
+					}
+					room, daysOnTop := place(roomSize(rows, dpi), at.icon, at.work, gap)
+					l := layOut(v, daysOnTop, dpi)
 					got := shorten(room, l.size.Y, daysOnTop)
 
 					if !got.In(at.work) || got.Overlaps(at.icon) {
-						t.Errorf("%v at %d DPI, %s, %d rows: %v isn't on the screen or covers the icon", screen.size, dpi, name, len(rows), got)
+						t.Errorf("%v at %d DPI, %s, %d games: %v isn't on the screen or covers the icon", screen.size, dpi, name, len(v.tiles), got)
 					}
 					if got.Size() != l.size {
-						t.Errorf("%v at %d DPI, %s, %d rows: the size is %v, want %v", screen.size, dpi, name, len(rows), got.Size(), l.size)
+						t.Errorf("%v at %d DPI, %s, %d games: the size is %v, want %v", screen.size, dpi, name, len(v.tiles), got.Size(), l.size)
 					}
-					days := l.days[0].Union(l.days[2]).Add(got.Min)
+					days := l.picker.Add(got.Min)
 					if selector.Empty() {
 						selector = days
 					}
 					if days != selector {
-						t.Errorf("%v at %d DPI, %s, %d rows: the selector moved from %v to %v", screen.size, dpi, name, len(rows), selector, days)
+						t.Errorf("%v at %d DPI, %s, %d games: the selector moved from %v to %v", screen.size, dpi, name, len(v.tiles), selector, days)
 					}
 				}
 			}
@@ -166,15 +221,17 @@ func TestPopupFits(t *testing.T) {
 
 // On a screen too small for a full day, the selector is still on it.
 func TestPopupOnATinyScreen(t *testing.T) {
-	const dpi, textHeight = 288, 48
+	const dpi = 288
 	icon, work := image.Rect(800, 624, 944, 768), image.Rect(0, 0, 1366, 624)
 	gap := scale(screenGap, dpi)
-	most, tight := roomForRows(work.Dy()-2*gap, textHeight, dpi)
-	if most < 1 || most >= fullDay || !tight {
-		t.Fatalf("room for %d rows, tight %v", most, tight)
+	rows := roomForRows(work.Dy()-2*gap, dpi)
+	if rows < leastRows || rows >= fullRows {
+		t.Fatalf("room for %d rows", rows)
 	}
-	l := layOut(nil, tight, textHeight, dpi, textWidth(dpi)).withRows(most, false)
-	if room, _ := place(l.size, icon, work, gap); !room.In(work) || room.Overlaps(icon) {
-		t.Errorf("%v isn't on the screen %v", room, work)
+	v := night(15, 1, "Scores from 8:15 PM").fit(rows)
+	room, daysOnTop := place(roomSize(rows, dpi), icon, work, gap)
+	got := shorten(room, layOut(v, daysOnTop, dpi).size.Y, daysOnTop)
+	if !got.In(work) || got.Overlaps(icon) {
+		t.Errorf("%v isn't on the screen %v", got, work)
 	}
 }
