@@ -100,24 +100,39 @@ func TestLayOutMenu(t *testing.T) {
 	}
 }
 
-// See games opens the popup, whose Today is then under the mouse. So the popup
-// stays open, and a double click doesn't pick another day.
-func TestSeeGamesIsWhereTodayIs(t *testing.T) {
+// A click too many on the gear can't quit the app or clear the teams, wherever the
+// icon is. With the taskbar at the bottom, the gear and See games are in the same
+// place, and so are the bars they're in.
+func TestMenuAndPopupLineUp(t *testing.T) {
 	bottomTaskbar := 0
 	forEachScreen(func(name string, dpi int, icon, work image.Rectangle) {
-		if icon.Min.Y < work.Max.Y {
-			return // the menu's buttons are always at the bottom, and the days may not be
+		// The menu's buttons are always at its bottom, and the days may not be.
+		atBottom := icon.Min.Y >= work.Max.Y
+		if atBottom {
+			bottomTaskbar++
 		}
-		bottomTaskbar++
 		gap := scale(screenGap, dpi)
 		m := layOutMenu(dpi)
 		menuAt, _ := place(m.size, icon, work, gap)
-		room, daysOnTop := place(roomSize(roomForRows(work.Dy()-2*gap, dpi), dpi), icon, work, gap)
+		rows := roomForRows(work.Dy()-2*gap, dpi)
+		room, daysOnTop := place(roomSize(rows, dpi), icon, work, gap)
 		for _, v := range []view{night(0, 0, ""), night(4, 1, ""), night(15, 3, "old")} {
-			l := layOut(v.fit(roomForRows(work.Dy()-2*gap, dpi)), daysOnTop, dpi)
+			l := layOut(v.fit(rows), daysOnTop, dpi)
 			popupAt := shorten(room, l.size.Y, daysOnTop)
-			if button, day := m.items[gamesItem].Add(menuAt.Min), l.days[today].Add(popupAt.Min); button != day {
-				t.Errorf("%s, %d games: See games is at %v, and Today at %v", name, len(v.tiles), button, day)
+			gear := l.gear.Add(popupAt.Min)
+			for _, item := range []menuItem{quitItem, clearItem} {
+				if button := m.items[item].Add(menuAt.Min); gear.Overlaps(button) {
+					t.Errorf("%s, %d games: the gear at %v is over button %d at %v", name, len(v.tiles), gear, item, button)
+				}
+			}
+			if !atBottom {
+				continue
+			}
+			if button := m.items[gamesItem].Add(menuAt.Min); !gear.In(button) {
+				t.Errorf("%s, %d games: the gear is at %v, and See games at %v", name, len(v.tiles), gear, button)
+			}
+			if buttons, days := m.bar.Add(menuAt.Min), l.picker.Add(popupAt.Min); buttons != days {
+				t.Errorf("%s, %d games: the menu's buttons are at %v, and the days at %v", name, len(v.tiles), buttons, days)
 			}
 		}
 	})
@@ -163,16 +178,17 @@ func TestKeyItem(t *testing.T) {
 		{"left in the row", startItem, win.VK_LEFT, false, startItem},
 		{"right in the row", startItem, win.VK_RIGHT, false, startItem},
 		{"down to the buttons", startItem, win.VK_DOWN, false, gamesItem},
-		{"to the right button", gamesItem, win.VK_RIGHT, false, quitItem},
-		{"right from the last button", quitItem, win.VK_RIGHT, false, quitItem},
-		{"to the left button", gamesItem, win.VK_LEFT, false, clearItem},
-		{"left from the first button", clearItem, win.VK_LEFT, false, clearItem},
+		{"right from the last button", gamesItem, win.VK_RIGHT, false, gamesItem},
+		{"to the middle button", gamesItem, win.VK_LEFT, false, clearItem},
+		{"to the left button", clearItem, win.VK_LEFT, false, quitItem},
+		{"left from the first button", quitItem, win.VK_LEFT, false, quitItem},
+		{"back to the right", quitItem, win.VK_RIGHT, false, clearItem},
 		{"up from the buttons", quitItem, win.VK_UP, false, startItem},
 		{"down from the bottom", quitItem, win.VK_DOWN, false, quitItem},
 		{"Tab", 29, win.VK_TAB, false, startItem},
-		{"Tab from the end", quitItem, win.VK_TAB, false, 0},
+		{"Tab from the end", gamesItem, win.VK_TAB, false, 0},
 		{"Shift+Tab", startItem, win.VK_TAB, true, 29},
-		{"Shift+Tab from the start", 0, win.VK_TAB, true, quitItem},
+		{"Shift+Tab from the start", 0, win.VK_TAB, true, gamesItem},
 	}
 	for _, tt := range tests {
 		if got := keyItem(tt.from, tt.key, tt.back); got != tt.want {

@@ -34,6 +34,7 @@ const (
 	pickerRadius  = 6
 	dayRadius     = 4
 	networkMargin = 2 // the least between a network and what's left of it
+	gearSize      = 16
 )
 
 // palette is the popup's colors.
@@ -99,6 +100,9 @@ func (p painter) draw(v view, l layout, chosen whichDay) {
 		}
 		p.write(p.fonts.day, box, 1, dayNames[day], col)
 	}
+	gear := image.Pt(p.scale(gearSize), p.scale(gearSize))
+	at := textIn(l.gear, gear, 1)
+	p.shape(image.Rectangle{Min: at, Max: at.Add(gear)}, gearShape, p.text)
 }
 
 func (p painter) tile(t tile, box image.Rectangle) {

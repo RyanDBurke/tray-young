@@ -121,7 +121,7 @@ func (t *tray) createWindow() error {
 	var err error
 	t.hwnd, err = win.CreateHiddenWindow(class, windows.StringToUTF16Ptr(appName), instance)
 	if err == nil {
-		t.popup.create(instance, t.updatePopup)
+		t.popup.create(instance, t.updatePopup, t.popupToMenu)
 		t.menu.create(instance, t.menuPicked)
 	}
 	return err

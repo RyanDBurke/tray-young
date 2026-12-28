@@ -112,10 +112,13 @@ func TestDays(t *testing.T) {
 				t.Errorf("on top %v: %s is at %v, in %v", onTop, dayNames[i], box, l.picker)
 			}
 		}
+		if !l.gear.In(l.picker) || l.gear.Size() != image.Pt(28, 28) || l.gear.Min.X != l.days[tomorrow].Max.X+daysPad {
+			t.Errorf("on top %v: the gear is at %v, in %v", onTop, l.gear, l.picker)
+		}
 		if (l.picker.Max.Y <= l.tiles[0].Min.Y) != onTop {
 			t.Errorf("on top %v: the days are at %v", onTop, l.picker)
 		}
-		for _, at := range []image.Point{l.tiles[0].Min, {l.size.X / 2, 1}, {1, l.days[0].Min.Y + 1}, {-5, -5}} {
+		for _, at := range []image.Point{l.tiles[0].Min, {l.size.X / 2, 1}, {1, l.days[0].Min.Y + 1}, {-5, -5}, l.gear.Min} {
 			if day, ok := l.dayAt(at); ok {
 				t.Errorf("on top %v: clicking at %v gives %s", onTop, at, dayNames[day])
 			}

@@ -127,6 +127,7 @@ The three days are fetched separately, one request at a time and today's first. 
 - **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. The colors are the only sign of the teams besides the letters: no logos. A team that isn't one of the 30 is plain text.
 - **A game of the user's teams** has a border and a star, so it doesn't depend on color. The star is yellow, so it has a dark outline in light mode. Its tile is a whole row. Where that leaves too little room, which is on nights with 14 or 15 games on a 1080p screen at 200% or a 1440p one at 250%, these games are in the two columns like the rest.
 - **The day selector** (#19) is at the popup's edge nearest the taskbar or the icon, so usually at the bottom. A click picks a day.
+- **The gear** (#24) is at the right end of the same bar, since there's no room for another row. It opens the menu in the popup's place. Otherwise only a right-click on the icon does, which nobody is told about.
 - **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games in 9 rows and a line about what's wrong. A shorter list leaves the far end of that empty. The width is fixed, and the icon's place is only looked up when the popup opens.
 - **It has to fit on the screen.** A full day needs 526 pixels at 100% scaling, or 476 with 8 rows, which is exactly what a 1080p screen has at 200%. So nothing can be made higher without making something else lower. If there's still no room, the list ends in "+N more", so the selector is always on the screen.
 - **The font is Barlow Condensed**, built into the exe and given to Windows for this program only. Its digits aren't all as wide, so scores are written one digit at a time, or they'd move as they change. It has no arrow, so that's drawn.
@@ -139,12 +140,13 @@ The three days are fetched separately, one request at a time and today's first. 
 
 ## The menu
 
-A right-click on the icon opens it (#20). It's a window like the popup, as wide as it and drawn by the same `painter`. In `internal/tray`, `menu.go` has the layout, the keys and what a pick does to the teams, `menudraw.go` draws it, and `menuwindow.go` is the window.
+A right-click on the icon opens it (#20), and so does the popup's gear (#24). It's a window like the popup, as wide as it and drawn by the same `painter`. In `internal/tray`, `menu.go` has the layout, the keys and what a pick does to the teams, `menudraw.go` draws it, and `menuwindow.go` is the window.
 
 - **All 30 teams are in a grid**, by abbreviation. The name of the one the mouse or keyboard is on is at the top right. The user's have the border and star that their games have in the popup.
 - **There can be 3 teams**, so that each can have a row in the popup. Then the others are faded and can't be picked.
 - **It stays open while teams are picked**, and each pick is saved right away, so the button isn't called Save or Done. Esc or a click elsewhere closes it.
-- **See games goes to the popup**, to see the picks right away. It's where the popup's Today is, and looks the same, so with the taskbar at the bottom the mouse is already on the popup. Where it isn't, or if the keyboard picked See games, the popup stays until another window comes to the front. **Quit app** says "app" because a plain Quit looked like the way out of the menu.
+- **See games goes to the popup**, to see the picks right away. It looks like the popup's chosen day, and the two bars are in the same place with the taskbar at the bottom, so the mouse is already on the popup. Where it isn't, or if the keyboard picked See games, the popup stays until another window comes to the front. **Quit app** says "app" because a plain Quit looked like the way out of the menu.
+- **A click too many can't quit the app.** The gear and See games are in the same place with the taskbar at the bottom, so clicking there again only goes back and forth, and Quit app is at the other end. A test checks that the gear is never over Quit app or Clear teams. Clicks are also ignored for as long as a double click can take after the popup and the menu change places.
 - **Start with Windows** is there but dimmed, and does nothing until #9.
 - **Keys:** the arrows and Tab move, and Space or Enter picks. There's an outline around the item they're on, since its fill alone is too faint to follow.
 - **It takes the focus**, unlike the popup: that's how it gets keys, and how it knows that the user clicked elsewhere. It's hidden with `ShowWindow`, which gives the focus to another window. `SetWindowPos` would leave it with the hidden menu.
