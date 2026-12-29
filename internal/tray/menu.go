@@ -21,10 +21,16 @@ const noItem menuItem = -1
 // teamCount is how many teams games.Teams has, which a test checks.
 const teamCount = 30
 
+const sizeCount = menuItem(len(sizes))
+
 // What's below the teams.
 const (
 	startItem menuItem = teamCount + iota // Start with Windows
-	quitItem
+	sizeItem                              // the first of sizes, and the rest after it
+)
+
+const (
+	quitItem menuItem = sizeItem + sizeCount + iota
 	clearItem
 	gamesItem // back to the popup
 	itemCount
@@ -39,12 +45,19 @@ const (
 	menuHeadPad    = 2 // left and right of the top line
 	menuTeamHeight = 34
 	menuRowHeight  = 30 // Start with Windows
+
+	sizesHeight    = 34
+	sizesPad       = 3  // around the basketballs, and between them
+	sizesTextWidth = 76 // left of them
+	leastBall      = 12 // the smallest one
+	ballStep       = 3  // from one to the next
 )
 
 // menuLayout is where everything in the menu goes.
 type menuLayout struct {
 	size  image.Point
 	head  image.Rectangle
+	sizes image.Rectangle // the row with a basketball for each size
 	bar   image.Rectangle // around the buttons
 	items [itemCount]image.Rectangle
 }
@@ -72,6 +85,12 @@ func layOutMenu(dpi int) menuLayout {
 		l.items[i] = column(row, i%menuColumns, menuColumns, s(tileGap))
 	}
 	l.items[startItem] = next(s(menuRowHeight))
+	l.sizes = next(s(sizesHeight))
+	balls := l.sizes.Inset(s(sizesPad))
+	balls.Min.X = l.sizes.Min.X + s(sizesTextWidth)
+	for i := range sizes {
+		l.items[sizeItem+menuItem(i)] = column(balls, i, len(sizes), s(sizesPad))
+	}
 	l.bar = next(s(daysHeight))
 	// See games is where the popup's gear is, so that a click too many only goes
 	// back and forth. Quit app is as far from there as it can be.
@@ -82,6 +101,18 @@ func layOutMenu(dpi int) menuLayout {
 	l.size = image.Pt(s(popupWidth), y) // y includes the space below the last part
 	return l
 }
+
+// sizeOf returns the size that an item is for.
+func sizeOf(item menuItem) (size int, ok bool) {
+	if item < sizeItem || item >= sizeItem+sizeCount {
+		return 0, false
+	}
+	return sizes[item-sizeItem], true
+}
+
+// ballSize is how big the basketball of one of sizes is. They grow
+// evenly, so that any two next to each other look different.
+func ballSize(i, dpi int) int { return scale(leastBall+i*ballStep, dpi) }
 
 // itemAt returns what's at a point in the menu, or noItem.
 func (l menuLayout) itemAt(at image.Point) menuItem {
@@ -114,6 +145,7 @@ func keyItem(from menuItem, key int, back bool) menuItem {
 
 	first := from%menuColumns == 0 // in its row
 	last := from%menuColumns == menuColumns-1
+	_, isSize := sizeOf(from)
 	switch {
 	case from < teamCount && key == win.VK_LEFT && !first:
 		return from - 1
@@ -127,13 +159,22 @@ func keyItem(from menuItem, key int, back bool) menuItem {
 	case from == startItem && key == win.VK_UP:
 		return teamCount - menuColumns
 	case from == startItem && key == win.VK_DOWN:
-		return gamesItem
+		return sizeItem
 
-	case from > startItem && key == win.VK_UP:
+	case isSize && key == win.VK_UP:
 		return startItem
-	case from > startItem && key == win.VK_RIGHT:
+	case isSize && key == win.VK_DOWN:
+		return gamesItem
+	case isSize && key == win.VK_RIGHT:
+		return min(from+1, quitItem-1)
+	case isSize && key == win.VK_LEFT:
+		return max(from-1, sizeItem)
+
+	case from >= quitItem && key == win.VK_UP:
+		return sizeItem
+	case from >= quitItem && key == win.VK_RIGHT:
 		return min(from+1, gamesItem)
-	case from > startItem && key == win.VK_LEFT:
+	case from >= quitItem && key == win.VK_LEFT:
 		return max(from-1, quitItem)
 	}
 	return from

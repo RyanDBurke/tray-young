@@ -16,9 +16,11 @@ const (
 )
 
 const (
-	// fullRows is how many rows of tiles the popup keeps room for, if it can: 15
-	// games, the most that 30 teams can play, with a row for each of maxTeams.
-	fullRows = maxTeams + (15-maxTeams)/2
+	// mostGames is the most that 30 teams can play in a day.
+	mostGames = 15
+	// fullRows is how many rows of tiles the popup keeps room for, if it can: the
+	// most games, with a row for each of maxTeams.
+	fullRows = maxTeams + (mostGames-maxTeams)/2
 	// leastRows is how many it has on the smallest screen. When there are no
 	// games, the text saying so takes as much room.
 	leastRows = 2
@@ -35,8 +37,12 @@ type layout struct {
 	gear    image.Rectangle           // at its right end
 }
 
-// scale turns a size at 100% scaling, which is 96 DPI, into pixels.
+// scale turns a size at 100% scaling, which is 96 DPI, into pixels. Below that, thin
+// lines stay a pixel wide.
 func scale(size, dpi int) int {
+	if size > 0 {
+		return max(size*dpi/96, 1)
+	}
 	return size * dpi / 96
 }
 

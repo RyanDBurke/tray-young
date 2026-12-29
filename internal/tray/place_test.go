@@ -3,6 +3,7 @@ package tray
 import (
 	"fmt"
 	"image"
+	"slices"
 	"testing"
 )
 
@@ -68,7 +69,7 @@ func TestLayOut(t *testing.T) {
 
 // Nothing overlaps or leaves the popup, at any scaling.
 func TestLayOutParts(t *testing.T) {
-	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+	for _, dpi := range everyDPI() {
 		for _, v := range []view{night(0, 0, ""), night(0, 0, "old"), night(1, 1, ""), night(6, 1, "old"), night(15, 0, "old"), night(15, 1, ""), night(15, 3, "")} {
 			for _, onTop := range []bool{false, true} {
 				l := layOut(v, onTop, dpi)
@@ -157,8 +158,24 @@ func TestPlace(t *testing.T) {
 	}
 }
 
+// windowsDPI is Windows' own scalings, from 100% to 300%.
+var windowsDPI = []int{96, 120, 144, 168, 192, 240, 288}
+
+// everyDPI returns every scaling that the popup and the menu can be drawn at: each
+// size, at each of Windows' scalings.
+func everyDPI() (all []int) {
+	for _, dpi := range windowsDPI {
+		for _, size := range sizes {
+			all = append(all, sizedDPI(size, dpi))
+		}
+	}
+	slices.Sort(all)
+	return slices.Compact(all)
+}
+
 // forEachScreen calls test for the usual screens at each scaling they're used at,
-// with the taskbar on any side and with the icon in the overflow area.
+// with the taskbar on any side and with the icon in the overflow area, and with each
+// size that can be picked there. dpi is the scaling with that size.
 func forEachScreen(test func(name string, dpi int, icon, work image.Rectangle)) {
 	for _, screen := range []struct {
 		size   image.Point
@@ -166,7 +183,7 @@ func forEachScreen(test func(name string, dpi int, icon, work image.Rectangle)) 
 	}{
 		{image.Pt(1366, 768), 120}, {image.Pt(1920, 1080), 192}, {image.Pt(2560, 1440), 240}, {image.Pt(3840, 2160), 288},
 	} {
-		for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+		for _, dpi := range windowsDPI {
 			if dpi > screen.maxDPI {
 				continue
 			}
@@ -179,7 +196,11 @@ func forEachScreen(test func(name string, dpi int, icon, work image.Rectangle)) 
 				"right, top": {image.Rect(w-bar, 200, w, 200+bar), image.Rect(0, 0, w-bar, h)},
 				"overflow":   {image.Rect(w-400, h-3*bar, w-400+bar, h-2*bar), image.Rect(0, 0, w, h-bar)},
 			} {
-				test(fmt.Sprintf("%v at %d DPI, %s", screen.size, dpi, name), dpi, at.icon, at.work)
+				for _, size := range sizes {
+					if chooseSize(size, dpi, at.work).now == size {
+						test(fmt.Sprintf("%v at %d DPI, %s, %d%%", screen.size, dpi, name, size), sizedDPI(size, dpi), at.icon, at.work)
+					}
+				}
 			}
 		}
 	}
@@ -195,8 +216,9 @@ func TestPopupFits(t *testing.T) {
 		rows := roomForRows(work.Dy()-2*gap, dpi)
 		// A row for each of the user's games on a full day takes 526 pixels at
 		// 100%, and the gaps 16. The usual 1080p at 200% and 1440p at 250% have
-		// less.
-		if small := work.Dy()*96/dpi < 526+16; (rows < fullRows) != small {
+		// less. Rounding each part down can save a few.
+		const need, rounding = 526 + 16, 12
+		if high := work.Dy() * 96 / dpi; high >= need && rows < fullRows || high < need-rounding && rows == fullRows {
 			t.Errorf("%s: room for %d rows", name, rows)
 		}
 		var selector image.Rectangle // on the screen

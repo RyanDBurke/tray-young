@@ -43,7 +43,7 @@ tray-young/
 │   ├── art/             the basketball and star drawings, at any size
 │   ├── tray/            icon (#5), popup (#6, #15, #19), menu (#8, #20)
 │   │   └── font/        the popup's font and its license (#15)
-│   ├── settings/        what the user has chosen: their teams (#8)
+│   ├── settings/        what the user has chosen: their teams (#8), the size (#40)
 │   ├── startup/         starting with Windows (#27)
 │   └── win/             Windows API calls missing from x/sys/windows
 ├── tools/appicon/       developer tool: makes the exe's icon (#5)
@@ -109,7 +109,7 @@ The three days are fetched separately, one request at a time and today's first. 
 
 ## The tray icon
 
-- **`internal/art` has the only pictures**, both the maintainer's own drawings: `ball.png`, with a white outline added for dark taskbars, and `star.png`, for the popup. The app shrinks them to the exact size needed. The README shows the same ball.
+- **`internal/art` has the only pictures**, both the maintainer's own drawings: `ball.png`, with a white outline added for dark taskbars, which the menu's sizes also use (#40), and `star.png`, for the popup. The app shrinks them to the exact size needed. The README shows the same ball.
 - **The exe's icon** is in `cmd/tray-young/rsrc_windows_*.syso`, which `go build` links in by itself. After changing the drawing, remake them with the two commands at the top of `tools/appicon/main.go`; a test fails until you do. They run `go-winres` by version, so it isn't in `go.mod`.
 - **The size is checked at every update**, and when Windows says a setting, the display or the scaling changed. The picture is only drawn again if it did.
 - **Explorer restarting** empties the tray. It then broadcasts `TaskbarCreated`, and the icon is added again. Only top-level windows get that, so the hidden window is one.
@@ -127,7 +127,7 @@ The three days are fetched separately, one request at a time and today's first. 
 - **The network** is only on live and upcoming games: the national one, or else "League Pass". It's always dimmed. If two don't fit, the first is shown.
 - **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). It's the same on every day. What's wrong, such as old scores, is said above them, all on one line.
 - **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. The colors are the only sign of the teams besides the letters: no logos. A team that isn't one of the 30 is plain text.
-- **A game of the user's teams** has a star, and comes first. It used to have a thick border too, but that made upcoming games look live (#29). The star is yellow, so it has a dark outline in light mode. Its tile is a whole row. Where that leaves too little room, which is on nights with 14 or 15 games on a 1080p screen at 200% or a 1440p one at 250%, these games are in the two columns like the rest.
+- **A game of the user's teams** has a star, and comes first. It used to have a thick border too, but that made upcoming games look live (#29). The star is yellow, so it has a dark outline in light mode. Its tile is a whole row. Where that leaves too little room, which is on nights with 14 or 15 games on a 1080p screen at 200% or a 1440p one at 250%, or at the biggest sizes (#40), these games are in the two columns like the rest.
 - **The day selector** (#19) is at the popup's edge nearest the taskbar or the icon, so usually at the bottom. A click picks a day.
 - **The gear** (#24) is at the right end of the same bar, since there's no room for another row. It opens the menu in the popup's place. Otherwise only a right-click on the icon does, which nobody is told about.
 - **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games in 9 rows and a line about what's wrong. A shorter list leaves the far end of that empty. The width is fixed, and the icon's place is only looked up when the popup opens.
@@ -137,7 +137,7 @@ The three days are fetched separately, one request at a time and today's first. 
 - **Opening:** without `NIF_SHOWTIP`, Windows sends `NIN_POPUPOPEN` when the mouse rests on the icon or the keyboard reaches it, instead of showing its hover text. The popup doesn't take the focus when it opens or a day is clicked, so the overflow area stays open too, and the user can keep typing in another app. Only a click on the gear gives it the focus (#28), since Windows then lets it pass that on to the menu. Otherwise it refuses, if the user has just typed in another app.
 - **Closing:** a timer that only runs while the popup is open closes it once the mouse has been off both the icon and the popup for 300 ms, which is enough to cross the gap between them. With the mouse, `NIN_POPUPCLOSE` is ignored: it comes as soon as the mouse leaves the icon, even if it's on its way to the popup. For the keyboard, the popup closes on that message, or when another window comes to the front.
 - **No flicker:** it's drawn out of sight and copied to the window in one step, and only when a row has changed.
-- **It follows** the taskbar's scaling and the light or dark setting for apps. The taskbar's own color is a separate setting.
+- **It follows** the taskbar's scaling, with the user's size on top (see The size), and the light or dark setting for apps. The taskbar's own color is a separate setting.
 - **If it can't be made or shown**, the icon gets `NIF_SHOWTIP` back, and Windows shows the summary.
 
 ## The menu
@@ -150,9 +150,20 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 - **See games goes to the popup**, to see the picks right away. It looks like the popup's chosen day, and the two bars are in the same place with the taskbar at the bottom, so the mouse is already on the popup. Where it isn't, or if the keyboard picked See games, the popup stays until another window comes to the front. **Quit app** says "app" because a plain Quit looked like the way out of the menu. It's in red, since it closes the app (#29).
 - **A click too many can't quit the app.** The gear and See games are in the same place with the taskbar at the bottom, so clicking there again only goes back and forth, and Quit app is at the other end. A test checks that the gear is never over Quit app or Clear teams. Clicks are also ignored for as long as a double click can take after the popup and the menu change places.
 - **Start with Windows** shows what Windows' own switch does (#27). That's read each time the menu opens, which is enough: the menu closes when the user goes to Windows' settings.
+- **Size** has a basketball for each size, from the smallest up (#40). The current one is in full color and the others are dull. Sizes that don't fit on the screen are fainter still, and can't be picked. The number is the size of the one the mouse or keyboard is on, or else the current one. See The size.
 - **Keys:** the arrows and Tab move, and Space or Enter picks. There's an outline around the item they're on, since its fill alone is too faint to follow.
 - **It takes the focus**, unlike the popup: that's how it gets keys, and how it knows that the user clicked elsewhere. It's hidden with `ShowWindow`, which gives the focus to another window. `SetWindowPos` would leave it with the hidden menu.
 - **If it can't be shown or doesn't get the focus**, a right-click opens one of Windows' own menus instead, with only Quit, so that the user can always quit. The gear leaves the popup as it is then, because that menu would have Quit right under the mouse.
+
+## The size
+
+The user can make the popup and the menu smaller or bigger than Windows' scaling does, from 80% to 200% (#40). `size.go` in `internal/tray` has the steps and picks the one to use.
+
+- **It's one number.** Everything is laid out and drawn at a DPI, so a size only changes that: Windows' DPI times the size. At 100% nothing is different. The icon isn't part of it, since Windows decides how big that is.
+- **A full day has to fit.** A size above 100% can only be picked if the screen has room for 15 games in 8 rows, so it never hides a game. A 1080p screen allows 200% at Windows' 100%, 125% at 150%, and nothing above 100% at 200%. The menu is lower than that, so it fits too.
+- **The user's pick is kept** when it doesn't fit, such as after a change of screen or scaling. The biggest that fits is used until it does again.
+- **The menu changes right away**, by the same rules for where it goes, so it still lines up with the popup. That moves the basketball that was clicked, so clicks in the same place keep counting for that one until the mouse moves away. Otherwise a double click could pick another size, or See games.
+- **`scale` never makes a line thinner than a pixel**, which matters below 100%.
 
 ## Starting with Windows
 
@@ -169,6 +180,7 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 `internal/settings` keeps them in the registry, in `HKCU\Software\TrayYoung` (#8).
 
 - **`Teams`** has the abbreviations of the user's teams, as in `BOS,OKC`. Ones that aren't among the 30 are ignored, and so are any after the first 3 by name. If it's missing or empty, there are none.
+- **`Size`** has the size in percent, as a number (#40). If it's missing or isn't one of the steps, it's 100.
 - **If saving fails**, the choice lasts until the app quits.
 - Tests use a key of their own, never the user's.
 

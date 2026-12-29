@@ -41,6 +41,7 @@ func TestPickItem(t *testing.T) {
 		{"Clear teams", []string{"BOS", "OKC"}, clearItem, nil, true},
 		{"Clear teams without any", nil, clearItem, nil, false},
 		{"Start with Windows", []string{"OKC"}, startItem, []string{"OKC"}, false},
+		{"a size", []string{"OKC"}, sizeItem, []string{"OKC"}, false},
 		{"See games", []string{"OKC"}, gamesItem, []string{"OKC"}, false},
 		{"Quit app", []string{"OKC"}, quitItem, []string{"OKC"}, false},
 		{"nothing", []string{"OKC"}, noItem, []string{"OKC"}, false},
@@ -66,7 +67,7 @@ func TestRealTeams(t *testing.T) {
 }
 
 func TestSwitchParts(t *testing.T) {
-	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+	for _, dpi := range everyDPI() {
 		row := layOutMenu(dpi).items[startItem]
 		track, off := switchParts(row, false, dpi)
 		same, on := switchParts(row, true, dpi)
@@ -83,10 +84,10 @@ func TestSwitchParts(t *testing.T) {
 }
 
 func TestLayOutMenu(t *testing.T) {
-	if got, want := layOutMenu(96).size, image.Pt(372, 348); got != want {
+	if got, want := layOutMenu(96).size, image.Pt(372, 390); got != want {
 		t.Errorf("the size is %v, want %v", got, want)
 	}
-	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+	for _, dpi := range everyDPI() {
 		l := layOutMenu(dpi)
 		inside := image.Rectangle{Max: l.size}.Inset(scale(pad, dpi))
 		for i, box := range l.items {
@@ -102,6 +103,18 @@ func TestLayOutMenu(t *testing.T) {
 				if got := l.itemAt(at); got != menuItem(i) {
 					t.Errorf("%d DPI: %v is on item %d, want %d", dpi, at, got, i)
 				}
+			}
+		}
+		for i := range sizes {
+			box, ball := l.items[sizeItem+menuItem(i)], ballSize(i, dpi)
+			if !box.In(l.sizes) {
+				t.Errorf("%d DPI: size %d isn't in the row with the sizes", dpi, i)
+			}
+			if ball >= box.Dx() || ball >= box.Dy() {
+				t.Errorf("%d DPI: basketball %d is %d wide, in %v", dpi, i, ball, box)
+			}
+			if i > 0 && ball <= ballSize(i-1, dpi) {
+				t.Errorf("%d DPI: basketball %d isn't bigger than the one before it", dpi, i)
 			}
 		}
 		for _, item := range []menuItem{clearItem, gamesItem, quitItem} {
@@ -194,13 +207,19 @@ func TestKeyItem(t *testing.T) {
 		{"up to the teams", startItem, win.VK_UP, false, 25},
 		{"left in the row", startItem, win.VK_LEFT, false, startItem},
 		{"right in the row", startItem, win.VK_RIGHT, false, startItem},
-		{"down to the buttons", startItem, win.VK_DOWN, false, gamesItem},
+		{"down to the size", startItem, win.VK_DOWN, false, sizeItem},
+		{"to a bigger size", sizeItem, win.VK_RIGHT, false, sizeItem + 1},
+		{"to a smaller size", sizeItem + 1, win.VK_LEFT, false, sizeItem},
+		{"left of the smallest size", sizeItem, win.VK_LEFT, false, sizeItem},
+		{"right of the biggest size", sizeItem + sizeCount - 1, win.VK_RIGHT, false, sizeItem + sizeCount - 1},
+		{"up from a size", sizeItem + 3, win.VK_UP, false, startItem},
+		{"down to the buttons", sizeItem + 3, win.VK_DOWN, false, gamesItem},
 		{"right from the last button", gamesItem, win.VK_RIGHT, false, gamesItem},
 		{"to the middle button", gamesItem, win.VK_LEFT, false, clearItem},
 		{"to the left button", clearItem, win.VK_LEFT, false, quitItem},
 		{"left from the first button", quitItem, win.VK_LEFT, false, quitItem},
 		{"back to the right", quitItem, win.VK_RIGHT, false, clearItem},
-		{"up from the buttons", quitItem, win.VK_UP, false, startItem},
+		{"up from the buttons", quitItem, win.VK_UP, false, sizeItem},
 		{"down from the bottom", quitItem, win.VK_DOWN, false, quitItem},
 		{"Tab", 29, win.VK_TAB, false, startItem},
 		{"Tab from the end", gamesItem, win.VK_TAB, false, 0},
