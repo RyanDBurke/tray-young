@@ -74,7 +74,7 @@ func contrast(a, b color.NRGBA) float64 {
 
 // The widest texts fit where they go, in the real fonts.
 func TestTextFits(t *testing.T) {
-	for _, dpi := range []int{96, 120, 144, 168, 192, 240, 288} {
+	for _, dpi := range everyDPI() {
 		f, err := makeFonts(dpi)
 		if err != nil {
 			t.Fatal(err)
@@ -105,6 +105,8 @@ func TestTextFits(t *testing.T) {
 			for item, name := range map[menuItem]string{clearItem: "Clear teams", gamesItem: "See games", quitItem: "Quit app"} {
 				fits(f.day, name, buttons[item].Dx()-2*s(daysPad))
 			}
+			sizeText := s(sizesTextWidth) - s(rowPad) - s(sizesPad)
+			fits(f.day, "200%", sizeText-c.TextSize(f.day, "Size").X-s(menuHeadPad))
 			inside := s(popupWidth) - 2*s(pad)
 			fits(f.day, "Start with Windows", inside-2*s(rowPad)-s(switchWidth)-s(pad))
 			fits(f.small, "Schedule from 10:30 PM. 15 games couldn't be read", inside-2*s(messagePad))

@@ -3,6 +3,7 @@ package tray
 import (
 	"errors"
 	"image"
+	"math"
 	"os"
 	"time"
 
@@ -14,6 +15,10 @@ import (
 	"github.com/RyanDBurke/tray-young/internal/win"
 )
 
+// heldRoom is how far the mouse can move and still be on the same basketball, at 100%
+// scaling, in pixels.
+const heldRoom = 6
+
 // menu is the menu that a right-click on the icon opens. Windows' own closes after
 // every pick and can't look like the popup. Only the tray's thread touches it.
 type menu struct {
@@ -22,18 +27,22 @@ type menu struct {
 
 	// Only set while it's open.
 	open   bool
-	teams  []string // the user's
-	starts bool     // the app starts with Windows
-	lit    menuItem // the one the mouse or the keyboard is on
-	mouse  image.Point
-	inside bool // the mouse is in it, and Windows will say when it leaves
+	teams  []string        // the user's
+	starts bool            // the app starts with Windows
+	lit    menuItem        // the one the mouse or the keyboard is on
+	mouse  image.Point     // on the screen
+	inside bool            // the mouse is in it, and Windows will say when it leaves
+	held   image.Rectangle // where a click still picks lit; see itemUnder
 	icon   image.Rectangle
+	work   image.Rectangle
+	size   sizeChoice
 	at     image.Rectangle
 	layout menuLayout
-	dpi    int
+	dpi    int // with the size
 	fonts  fonts
 	shapes shapes
 	star   *image.NRGBA
+	balls  [sizeCount]*image.NRGBA // for the sizes
 	light  bool
 
 	clicksFrom time.Time // clicks before this are ignored; see afterDoubleClick
@@ -46,8 +55,11 @@ func (m *menu) create(instance windows.Handle, picked func(menuItem)) {
 	m.picked = picked
 }
 
-// openAt opens the menu by the icon, with the user's teams.
-func (m *menu) openAt(icon image.Rectangle, teams []string) error {
+// offScreen is where the mouse never is.
+var offScreen = image.Pt(math.MinInt32, math.MinInt32)
+
+// openAt opens the menu by the icon, with the user's teams and the size they picked.
+func (m *menu) openAt(icon image.Rectangle, teams []string, size int) error {
 	m.close()
 	if m.hwnd == 0 {
 		return errors.New("there's no menu window")
@@ -56,17 +68,14 @@ func (m *menu) openAt(icon image.Rectangle, teams []string) error {
 	if err != nil {
 		return err
 	}
-	dpi := win.TaskbarDPI()
-	fonts, err := makeFonts(dpi)
-	if err != nil {
+	*m = menu{
+		hwnd: m.hwnd, picked: m.picked, teams: teams, starts: startup.On(), lit: noItem, mouse: offScreen,
+		icon: icon, work: work, light: win.LightApps(),
+	}
+	if err := m.setSize(size); err != nil {
 		return err
 	}
-	l := layOutMenu(dpi)
-	at, _ := place(l.size, icon, work, scale(screenGap, dpi))
-	*m = menu{
-		hwnd: m.hwnd, picked: m.picked, open: true, teams: teams, starts: startup.On(), lit: noItem, mouse: image.Pt(-1, -1),
-		icon: icon, at: at, layout: l, dpi: dpi, fonts: fonts, shapes: shapes{}, star: art.Star(scale(starSize, dpi)), light: win.LightApps(),
-	}
+	m.open = true
 	if err := m.show(); err != nil {
 		m.close()
 		return err
@@ -76,6 +85,25 @@ func (m *menu) openAt(icon image.Rectangle, teams []string) error {
 	if windows.GetForegroundWindow() != m.hwnd {
 		m.close()
 		return errors.New("the menu didn't get the focus")
+	}
+	return nil
+}
+
+// setSize works out where everything goes at a size. If it fails, nothing changes.
+func (m *menu) setSize(size int) error {
+	dpi := win.TaskbarDPI()
+	choice := chooseSize(size, dpi, m.work)
+	dpi = sizedDPI(choice.now, dpi)
+	fonts, err := makeFonts(dpi)
+	if err != nil {
+		return err
+	}
+	m.fonts.delete()
+	m.size, m.dpi, m.layout = choice, dpi, layOutMenu(dpi)
+	m.at, _ = place(m.layout.size, m.icon, m.work, scale(screenGap, dpi))
+	m.fonts, m.shapes, m.star = fonts, shapes{}, art.Star(scale(starSize, dpi))
+	for i := range m.balls {
+		m.balls[i] = art.Ball(ballSize(i, dpi))
 	}
 	return nil
 }
@@ -101,13 +129,38 @@ func (m *menu) setLit(item menuItem) {
 	}
 }
 
+// itemUnder returns the item that the mouse is on, given where it is on the screen.
+//
+// Picking a size moves the basketball that was clicked. Until the mouse moves away from
+// there, it still counts as being on that one. Otherwise, a click too many could pick
+// something else.
+func (m *menu) itemUnder(mouse image.Point) menuItem {
+	if mouse.In(m.held) {
+		return m.lit
+	}
+	m.held = image.Rectangle{}
+	return m.layout.itemAt(mouse.Sub(m.at.Min))
+}
+
+// click picks what the mouse is on.
+func (m *menu) click(mouse image.Point) {
+	before := m.at
+	m.setLit(m.itemUnder(mouse))
+	m.pick(m.lit)
+	if m.open && m.at != before {
+		// A hand moves the mouse a little as it clicks.
+		m.held = image.Rectangle{Min: mouse, Max: mouse.Add(image.Pt(1, 1))}.Inset(-scale(heldRoom, m.dpi))
+	}
+}
+
 // wndProc handles every message sent to the menu's window.
 func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 	if !m.open {
 		return win.DefWindowProc(hwnd, msg, wParam, lParam)
 	}
-	// Where the mouse is, from the menu's top left corner, in the mouse messages.
-	at := image.Pt(int(int16(lParam)), int(int16(lParam>>16)))
+	// Where the mouse is on the screen, in the mouse messages. They have it from the
+	// menu's top left corner.
+	mouse := m.at.Min.Add(image.Pt(int(int16(lParam)), int(int16(lParam>>16))))
 	switch msg {
 	case win.WM_PAINT:
 		_ = win.Paint(hwnd, m.layout.size, m.draw) // there's nothing better to show
@@ -126,23 +179,31 @@ func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		if !m.inside {
 			m.inside = win.TrackMouseLeave(hwnd) == nil
 		}
-		// Windows also sends this when the mouse hasn't moved, which mustn't
-		// undo what the keyboard did.
-		if at != m.mouse {
-			m.mouse = at
-			m.setLit(m.layout.itemAt(at))
+		// Windows also sends this when the mouse hasn't moved, such as when the menu
+		// has. That mustn't undo what the keyboard did.
+		if mouse != m.mouse {
+			m.mouse = mouse
+			m.setLit(m.itemUnder(mouse))
 		}
 		return 0
 	case win.WM_MOUSELEAVE:
-		m.inside, m.mouse = false, image.Pt(-1, -1)
+		m.inside = false
+		if at, err := win.GetCursorPos(); err == nil && image.Pt(int(at.X), int(at.Y)) == m.mouse {
+			return 0 // it's the menu that moved, by getting smaller
+		}
+		m.mouse, m.held = offScreen, image.Rectangle{}
 		m.setLit(noItem)
 		return 0
 	case win.WM_LBUTTONDOWN:
 		if !time.Now().Before(m.clicksFrom) {
-			m.pick(m.layout.itemAt(at))
+			m.click(mouse)
 		}
 		return 0
 	case win.WM_KEYDOWN:
+		m.held = image.Rectangle{} // lit may change now
+		if at, err := win.GetCursorPos(); err == nil {
+			m.mouse = image.Pt(int(at.X), int(at.Y)) // the menu may grow under it
+		}
 		switch key := int(wParam); key {
 		case win.VK_ESCAPE:
 			m.close()
@@ -169,7 +230,7 @@ func (m *menu) draw(c win.Canvas) {
 	if m.light {
 		colors = lightPalette
 	}
-	painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}.menu(m.layout, m.teams, m.starts, m.lit)
+	painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}.menu(m.layout, m.teams, m.starts, m.size, m.balls[:], m.lit)
 }
 
 // openMenu opens the menu, as Windows has asked for.
@@ -183,7 +244,7 @@ func (t *tray) openMenu() {
 		}
 		icon = image.Rect(int(at.X), int(at.Y), int(at.X)+1, int(at.Y)+1)
 	}
-	if t.menu.openAt(icon, t.teams) != nil {
+	if t.menu.openAt(icon, t.teams, t.size) != nil {
 		t.plainMenu()
 	}
 }
@@ -192,7 +253,7 @@ func (t *tray) openMenu() {
 // Windows' own menu would put Quit right under the mouse, and a right-click on the
 // icon still opens it.
 func (t *tray) popupToMenu() {
-	if t.menu.openAt(t.popup.icon, t.teams) != nil {
+	if t.menu.openAt(t.popup.icon, t.teams, t.size) != nil {
 		return
 	}
 	// Only now, because the popup had to pass the focus on to the menu.
@@ -233,6 +294,10 @@ func (t *tray) menuPicked(item menuItem) {
 		_ = t.menu.show() // if it fails, only the picture is old
 		return
 	}
+	if size, ok := sizeOf(item); ok {
+		t.setSize(size)
+		return
+	}
 	teams, ok := pickItem(t.teams, item)
 	if !ok {
 		return
@@ -241,6 +306,17 @@ func (t *tray) menuPicked(item menuItem) {
 	_ = settings.SetTeams(teams) // if it fails, the choice lasts until the app quits
 	_ = t.menu.show()            // if it fails, only the picture is old
 	t.update()
+}
+
+// setSize changes the size of the open menu, and of the popup from then on, unless it
+// has that size already or it doesn't fit on the screen.
+func (t *tray) setSize(size int) {
+	if now := t.menu.size; size == now.now || size > now.biggest || t.menu.setSize(size) != nil {
+		return
+	}
+	t.size = size
+	_ = settings.SetSize(size) // if it fails, the choice lasts until the app quits
+	_ = t.menu.show()
 }
 
 // plainMenu shows one of Windows' own menus at the mouse pointer, with only Quit.

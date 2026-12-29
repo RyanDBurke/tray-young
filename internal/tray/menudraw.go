@@ -18,12 +18,15 @@ const (
 	switchPad    = 3 // around its knob
 	buttonInset  = 2 // from a button's edge to the line around a lit one's text
 
-	fadedAlpha = 0xA6 // how much a team that can't be picked fades
+	fadedAlpha  = 0xA6 // how much a team that can't be picked fades
+	dullAlpha   = 0x99 // and the basketball of a size that isn't the current one
+	noRoomAlpha = 0xD9 // or that doesn't fit on the screen
 )
 
 // menu draws the whole menu. teams are the user's, starts is whether the app starts
-// with Windows, and lit is the item that the mouse or the keyboard is on.
-func (p painter) menu(l menuLayout, teams []string, starts bool, lit menuItem) {
+// with Windows, size is the size setting, balls has a basketball for each of sizes, and
+// lit is the item that the mouse or the keyboard is on.
+func (p painter) menu(l menuLayout, teams []string, starts bool, size sizeChoice, balls []*image.NRGBA, lit menuItem) {
 	p.Fill(p.back)
 
 	p.write(p.fonts.notice, l.head, 0, "My teams", p.text)
@@ -36,6 +39,7 @@ func (p painter) menu(l menuLayout, teams []string, starts bool, lit menuItem) {
 		p.menuTeam(team.Abbr, l.items[i], teams, menuItem(i) == lit)
 	}
 	p.startRow(l.items[startItem], starts, lit == startItem)
+	p.sizeRow(l, size, balls, lit)
 
 	p.box(l.bar, pickerRadius, p.fill)
 	clearColor := p.text
@@ -125,6 +129,44 @@ func switchParts(row image.Rectangle, on bool, dpi int) (track, knob image.Recta
 		knob.Max.X = knob.Min.X + knob.Dy()
 	}
 	return track, knob
+}
+
+// sizeRow draws the size, and a basketball for each one that can be picked, from the
+// smallest up. All but the current one are dull. The number is the size that the mouse
+// or the keyboard is on, or else the current one.
+func (p painter) sizeRow(l menuLayout, size sizeChoice, balls []*image.NRGBA, lit menuItem) {
+	p.outline(l.sizes, tileRadius, tileLine, p.over)
+	inside := l.sizes
+	inside.Min.X += p.scale(rowPad)
+	p.write(p.fonts.day, inside, 0, "Size", p.text)
+	shown, isLit := sizeOf(lit)
+	if !isLit {
+		shown = size.now
+	}
+	number := inside
+	number.Max.X = l.items[sizeItem].Min.X - p.scale(sizesPad)
+	p.write(p.fonts.day, number, 2, fmt.Sprintf("%d%%", shown), p.dim)
+
+	for i, ball := range balls {
+		item := sizeItem + menuItem(i)
+		box, behind := l.items[item], p.back
+		if item == lit {
+			behind = p.fill
+			p.box(box, dayRadius, behind)
+			p.outline(box, dayRadius, tileLine, p.upcoming)
+		}
+		at := image.Rectangle{Max: ball.Rect.Size()}.Add(textIn(box, ball.Rect.Size(), 1))
+		p.Image(at.Min, ball)
+		switch {
+		case sizes[i] > size.biggest:
+			behind.A = noRoomAlpha
+		case sizes[i] != size.now:
+			behind.A = dullAlpha
+		default:
+			continue
+		}
+		p.box(at, 0, behind)
+	}
 }
 
 // menuButton writes a button's text, with a line around it if it's lit.

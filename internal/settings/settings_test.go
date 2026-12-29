@@ -57,3 +57,24 @@ func TestTeamsWrittenByHand(t *testing.T) {
 		t.Errorf("a number instead of text: got %q", got)
 	}
 }
+
+func TestSize(t *testing.T) {
+	k := testKey(t)
+	if got := Size(); got != 0 {
+		t.Errorf("before anything is saved: got %d", got)
+	}
+	for _, want := range []int{125, 80} {
+		if err := SetSize(want); err != nil {
+			t.Fatal(err)
+		}
+		if got := Size(); got != want {
+			t.Errorf("got %d, want %d", got, want)
+		}
+	}
+	if err := k.SetStringValue(sizeValue, "big"); err != nil {
+		t.Fatal(err)
+	}
+	if got := Size(); got != 0 {
+		t.Errorf("text instead of a number: got %d", got)
+	}
+}

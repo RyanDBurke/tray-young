@@ -44,6 +44,7 @@ type tray struct {
 	hwnd   windows.HWND
 	latest atomic.Pointer[refresh.Scores] // nil until the first ones arrive
 	teams  []string                       // the user's, by their abbreviations
+	size   int                            // the one the user picked, from sizes
 
 	added    bool // the icon is in the tray
 	icon     windows.Handle
@@ -69,7 +70,7 @@ func Run(watch func(publish func(refresh.Scores))) error {
 	// Must come before any window. If it fails, the icon is only blurrier.
 	_ = win.SetPerMonitorDPIAware()
 
-	t := &tray{pinTries: pinTries, teams: realTeams(settings.Teams())}
+	t := &tray{pinTries: pinTries, teams: realTeams(settings.Teams()), size: realSize(settings.Size())}
 	if err := t.createWindow(); err != nil {
 		return err
 	}
@@ -262,7 +263,7 @@ func (t *tray) showPopup(icon image.Rectangle, byKeyboard bool) {
 	if t.popup.open || t.popup.failed {
 		return
 	}
-	err := t.popup.openAt(icon, byKeyboard)
+	err := t.popup.openAt(icon, byKeyboard, t.size)
 	if err == nil {
 		// Without the timer, nothing might close it.
 		err = win.SetTimer(t.hwnd, popupTimer, popupInterval)

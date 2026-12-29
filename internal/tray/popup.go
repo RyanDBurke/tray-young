@@ -51,14 +51,15 @@ func (p *popup) create(instance windows.Handle, dayPicked, gearPicked func()) {
 	p.dayPicked, p.gearPicked = dayPicked, gearPicked
 }
 
-// openAt gets the popup ready to open on today's games, by the icon. update then
-// shows it.
-func (p *popup) openAt(icon image.Rectangle, byKeyboard bool) error {
+// openAt gets the popup ready to open on today's games, by the icon, at the size the
+// user picked. update then shows it.
+func (p *popup) openAt(icon image.Rectangle, byKeyboard bool, size int) error {
 	work, err := win.WorkArea(icon)
 	if err != nil {
 		return err
 	}
 	dpi := win.TaskbarDPI()
+	dpi = sizedDPI(chooseSize(size, dpi, work).now, dpi)
 	fonts, err := makeFonts(dpi)
 	if err != nil {
 		return err

@@ -31,6 +31,7 @@
 
 - **Hover** over the basketball to see today's games, with scores or tip-off times in your time zone. Yesterday's and tomorrow's are a click away.
 - **Click the gear** to pick up to three teams. Their games come first, with a star.
+- **Make it bigger or smaller** with the gear too. Under Size, each basketball is a size.
 - **It starts with Windows.** You can turn that off with the gear, or in Windows under Settings > Apps > Startup, where it's called tray-young.
 
 Scores come from an unofficial ESPN feed that could change at any time, and can be about a minute old.
