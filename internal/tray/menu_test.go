@@ -68,7 +68,7 @@ func TestRealTeams(t *testing.T) {
 
 func TestSwitchParts(t *testing.T) {
 	for _, dpi := range everyDPI() {
-		row := layOutMenu(dpi).items[startItem]
+		row := layOutMenu(len(sizes), dpi).items[startItem]
 		track, off := switchParts(row, false, dpi)
 		same, on := switchParts(row, true, dpi)
 		if track != same || !track.In(row) {
@@ -84,11 +84,11 @@ func TestSwitchParts(t *testing.T) {
 }
 
 func TestLayOutMenu(t *testing.T) {
-	if got, want := layOutMenu(96).size, image.Pt(372, 390); got != want {
+	if got, want := layOutMenu(len(sizes), 96).size, image.Pt(372, 390); got != want {
 		t.Errorf("the size is %v, want %v", got, want)
 	}
 	for _, dpi := range everyDPI() {
-		l := layOutMenu(dpi)
+		l := layOutMenu(len(sizes), dpi)
 		inside := image.Rectangle{Max: l.size}.Inset(scale(pad, dpi))
 		for i, box := range l.items {
 			if box.Empty() || !box.In(inside) || box.Overlaps(l.head) {
@@ -130,6 +130,43 @@ func TestLayOutMenu(t *testing.T) {
 	}
 }
 
+// The basketballs fill the row, however many there are. The rest of the menu stays the
+// same, and the mouse is never on a size that isn't shown.
+func TestLayOutSizes(t *testing.T) {
+	for _, dpi := range everyDPI() {
+		all := layOutMenu(len(sizes), dpi)
+		first, last := all.items[sizeItem], all.items[quitItem-1]
+		for shown := 1; shown <= len(sizes); shown++ {
+			l := layOutMenu(shown, dpi)
+			if l.size != all.size {
+				t.Errorf("%d DPI, %d sizes: the menu is %v, want %v", dpi, shown, l.size, all.size)
+			}
+			for i, box := range l.items {
+				item := menuItem(i)
+				if _, isSize := sizeOf(item); !isSize {
+					if box != all.items[i] {
+						t.Errorf("%d DPI, %d sizes: item %d is at %v, want %v", dpi, shown, i, box, all.items[i])
+					}
+				} else if isShown := i < int(sizeItem)+shown; box.Empty() == isShown {
+					t.Errorf("%d DPI, %d sizes: item %d is at %v", dpi, shown, i, box)
+				}
+			}
+			if got := l.items[sizeItem].Min; got != first.Min {
+				t.Errorf("%d DPI, %d sizes: the first is at %v, want %v", dpi, shown, got, first.Min)
+			}
+			if got := l.items[int(sizeItem)+shown-1].Max; got != last.Max {
+				t.Errorf("%d DPI, %d sizes: the last ends at %v, want %v", dpi, shown, got, last.Max)
+			}
+			for x := l.sizes.Min.X; x < l.sizes.Max.X; x++ {
+				item := l.itemAt(image.Pt(x, (l.sizes.Min.Y+l.sizes.Max.Y)/2))
+				if item != noItem && (item < sizeItem || int(item) >= int(sizeItem)+shown) {
+					t.Fatalf("%d DPI, %d sizes: the mouse is on item %d", dpi, shown, item)
+				}
+			}
+		}
+	}
+}
+
 // A click too many on the gear can't quit the app or clear the teams, wherever the
 // icon is. With the taskbar at the bottom, the gear and See games are in the same
 // place, and so are the bars they're in.
@@ -142,7 +179,7 @@ func TestMenuAndPopupLineUp(t *testing.T) {
 			bottomTaskbar++
 		}
 		gap := scale(screenGap, dpi)
-		m := layOutMenu(dpi)
+		m := layOutMenu(len(sizes), dpi)
 		menuAt, _ := place(m.size, icon, work, gap)
 		rows := roomForRows(work.Dy()-2*gap, dpi)
 		room, daysOnTop := place(roomSize(rows, dpi), icon, work, gap)
@@ -174,7 +211,7 @@ func TestMenuAndPopupLineUp(t *testing.T) {
 // Wherever the icon is, the whole menu is on the screen and clear of the icon.
 func TestMenuFits(t *testing.T) {
 	forEachScreen(func(name string, dpi int, icon, work image.Rectangle) {
-		size := layOutMenu(dpi).size
+		size := layOutMenu(len(sizes), dpi).size
 		at, _ := place(size, icon, work, scale(screenGap, dpi))
 		if at.Size() != size || !at.In(work) || at.Overlaps(icon) {
 			t.Errorf("%s: %v isn't on the screen %v, or covers the icon %v", name, at, work, icon)
@@ -227,31 +264,44 @@ func TestKeyItem(t *testing.T) {
 		{"Shift+Tab from the start", 0, win.VK_TAB, true, gamesItem},
 	}
 	for _, tt := range tests {
-		if got := keyItem(tt.from, tt.key, tt.back); got != tt.want {
+		if got := keyItem(tt.from, tt.key, tt.back, len(sizes)); got != tt.want {
 			t.Errorf("%s: got %d, want %d", tt.name, got, tt.want)
 		}
 	}
 }
 
-// The arrows alone reach everything, and no key leaves the menu.
-func TestArrowsReachEverything(t *testing.T) {
-	seen := map[menuItem]bool{}
-	next := []menuItem{0}
-	for len(next) > 0 {
-		from := next[0]
-		next = next[1:]
-		if from < 0 || from >= itemCount {
-			t.Fatalf("a key goes to item %d", from)
-		}
-		if seen[from] {
-			continue
-		}
-		seen[from] = true
-		for _, key := range []int{win.VK_LEFT, win.VK_RIGHT, win.VK_UP, win.VK_DOWN} {
-			next = append(next, keyItem(from, key, false))
-		}
+// The arrows alone reach everything that's shown, and so does Tab, either way. No key
+// leaves the menu or goes to a size that isn't shown.
+func TestKeysReachEverything(t *testing.T) {
+	type press struct {
+		key  int
+		back bool
 	}
-	if len(seen) != int(itemCount) {
-		t.Errorf("the arrows reach %d of %d items", len(seen), itemCount)
+	for shown := 1; shown <= len(sizes); shown++ {
+		for name, presses := range map[string][]press{
+			"the arrows": {{win.VK_LEFT, false}, {win.VK_RIGHT, false}, {win.VK_UP, false}, {win.VK_DOWN, false}},
+			"Tab":        {{win.VK_TAB, false}},
+			"Shift+Tab":  {{win.VK_TAB, true}},
+		} {
+			seen := map[menuItem]bool{}
+			next := []menuItem{0}
+			for len(next) > 0 {
+				from := next[0]
+				next = next[1:]
+				if from < 0 || from >= itemCount || from >= sizeItem+menuItem(shown) && from < quitItem {
+					t.Fatalf("%d sizes: %s: a key goes to item %d", shown, name, from)
+				}
+				if seen[from] {
+					continue
+				}
+				seen[from] = true
+				for _, p := range presses {
+					next = append(next, keyItem(from, p.key, p.back, shown))
+				}
+			}
+			if want := int(itemCount) - len(sizes) + shown; len(seen) != want {
+				t.Errorf("%d sizes: %s: reached %d of %d items", shown, name, len(seen), want)
+			}
+		}
 	}
 }

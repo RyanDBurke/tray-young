@@ -98,7 +98,7 @@ func TestTextFits(t *testing.T) {
 			for _, text := range []string{"Halftime", "End 2OT", "Q3 12:00", "2OT 4:44", "10:30 PM", "Final/2OT", "Postponed", "Canceled", games.LeaguePass, "Prime Video", "ABC/ESPN"} {
 				fits(f.small, text, room)
 			}
-			days, buttons := layOut(view{}, false, dpi).days, layOutMenu(dpi).items
+			days, buttons := layOut(view{}, false, dpi).days, layOutMenu(len(sizes), dpi).items
 			for day, name := range dayNames {
 				fits(f.day, name, days[day].Dx()-2*s(daysPad))
 			}

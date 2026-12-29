@@ -33,16 +33,16 @@ func TestChooseSize(t *testing.T) {
 		work        image.Rectangle
 		want        sizeChoice
 	}{
-		{"the usual", 100, 96, full, sizeChoice{100, 200}},
-		{"never picked", 0, 96, full, sizeChoice{100, 200}},
-		{"the smallest", 80, 96, full, sizeChoice{80, 200}},
-		{"the biggest", 200, 96, big, sizeChoice{200, 200}},
-		{"150%", 100, 144, at150, sizeChoice{100, 125}},
-		{"the biggest that fits", 125, 144, at150, sizeChoice{125, 125}},
-		{"too big", 200, 144, at150, sizeChoice{125, 125}},
-		{"no room for more than 100%", 150, 192, at200, sizeChoice{100, 100}},
-		{"a tiny screen", 100, 288, tiny, sizeChoice{100, 100}},
-		{"a narrow screen", 200, 96, narrow, sizeChoice{100, 100}},
+		{"the usual", 100, 96, full, sizeChoice{100, 5}},
+		{"never picked", 0, 96, full, sizeChoice{100, 5}},
+		{"the smallest", 80, 96, full, sizeChoice{80, 5}},
+		{"the biggest", 200, 96, big, sizeChoice{200, 5}},
+		{"150%", 100, 144, at150, sizeChoice{100, 3}},
+		{"the biggest that fits", 125, 144, at150, sizeChoice{125, 3}},
+		{"too big", 200, 144, at150, sizeChoice{125, 3}},
+		{"no room for more than 100%", 150, 192, at200, sizeChoice{100, 2}},
+		{"a tiny screen", 100, 288, tiny, sizeChoice{100, 2}},
+		{"a narrow screen", 200, 96, narrow, sizeChoice{100, 2}},
 	}
 	for _, tt := range tests {
 		if got := chooseSize(tt.picked, tt.dpi, tt.work); got != tt.want {
@@ -78,43 +78,53 @@ func TestLinesShow(t *testing.T) {
 // Clicking a basketball again in the same place never picks anything else, though it
 // has moved: not another size, and not what's below.
 func TestClickingASizeAgain(t *testing.T) {
-	icon, work := image.Rect(3300, 2112, 3348, 2160), image.Rect(0, 0, 3840, 2112)
-	for from := range sizes {
-		for to := range sizes {
-			item := sizeItem + menuItem(to)
-			m := &menu{open: true, icon: icon, work: work, lit: noItem}
-			resize := func(size int) {
-				m.size = chooseSize(size, 96, work)
-				m.dpi = sizedDPI(m.size.now, 96)
-				m.layout = layOutMenu(m.dpi)
-				m.at, _ = place(m.layout.size, icon, work, scale(screenGap, m.dpi))
-			}
-			resize(sizes[from])
-			m.picked = func(got menuItem) {
-				if got != item {
-					t.Fatalf("from %d%% to %d%%: picked item %d", sizes[from], sizes[to], got)
-				}
-				resize(sizes[to])
-			}
-
-			ball := m.layout.items[item].Add(m.at.Min)
-			mouse := ball.Min.Add(ball.Max).Div(2)
-			for i := range 4 {
-				m.click(mouse.Add(image.Pt(i%2, 0))) // a hand isn't quite still
-			}
-			if m.size.now != sizes[to] {
-				t.Errorf("from %d%% to %d%%: it's %d%%", sizes[from], sizes[to], m.size.now)
-			}
-
-			// Once the mouse has moved away, it's on what's there.
-			quit := m.layout.items[quitItem].Add(m.at.Min)
-			if got := m.itemUnder(quit.Min); got != quitItem {
-				t.Errorf("the mouse on Quit app is on %d", got)
-			}
-			if got := m.itemUnder(mouse); got != m.layout.itemAt(mouse.Sub(m.at.Min)) {
-				t.Errorf("back where it was, the mouse is on %d", got)
+	icon, work := image.Rect(3300, 2016, 3348, 2064), image.Rect(0, 0, 3840, 2016)
+	for dpi, shown := range map[int]int{96: 5, 240: 4, 288: 3, 384: 2} {
+		if got := chooseSize(normalSize, dpi, work).shown; got != shown {
+			t.Errorf("%d DPI: there are %d sizes, want %d", dpi, got, shown)
+		}
+		for from := range shown {
+			for to := range shown {
+				testClickingASizeAgain(t, from, to, dpi, icon, work)
 			}
 		}
+	}
+}
+
+func testClickingASizeAgain(t *testing.T, from, to, dpi int, icon, work image.Rectangle) {
+	t.Helper()
+	item := sizeItem + menuItem(to)
+	m := &menu{open: true, icon: icon, work: work, lit: noItem}
+	resize := func(size int) {
+		m.size = chooseSize(size, dpi, work)
+		m.dpi = sizedDPI(m.size.now, dpi)
+		m.layout = layOutMenu(m.size.shown, m.dpi)
+		m.at, _ = place(m.layout.size, icon, work, scale(screenGap, m.dpi))
+	}
+	resize(sizes[from])
+	m.picked = func(got menuItem) {
+		if got != item {
+			t.Fatalf("%d DPI, from %d%% to %d%%: picked item %d", dpi, sizes[from], sizes[to], got)
+		}
+		resize(sizes[to])
+	}
+
+	ball := m.layout.items[item].Add(m.at.Min)
+	mouse := ball.Min.Add(ball.Max).Div(2)
+	for i := range 4 {
+		m.click(mouse.Add(image.Pt(i%2, 0))) // a hand isn't quite still
+	}
+	if m.size.now != sizes[to] {
+		t.Errorf("%d DPI, from %d%% to %d%%: it's %d%%", dpi, sizes[from], sizes[to], m.size.now)
+	}
+
+	// Once the mouse has moved away, it's on what's there.
+	quit := m.layout.items[quitItem].Add(m.at.Min)
+	if got := m.itemUnder(quit.Min); got != quitItem {
+		t.Errorf("%d DPI: the mouse on Quit app is on %d", dpi, got)
+	}
+	if got := m.itemUnder(mouse); got != m.layout.itemAt(mouse.Sub(m.at.Min)) {
+		t.Errorf("%d DPI: back where it was, the mouse is on %d", dpi, got)
 	}
 }
 
@@ -145,7 +155,7 @@ func TestDrawAtEverySize(t *testing.T) {
 				for i := range sizes {
 					balls = append(balls, art.Ball(ballSize(i, dpi)))
 				}
-				p.menu(layOutMenu(dpi), []string{"DEN"}, true, sizeChoice{now: 100, biggest: 150}, balls, sizeItem)
+				p.menu(layOutMenu(len(balls), dpi), []string{"DEN"}, true, normalSize, balls, sizeItem)
 				v := night(5, 1, "old")
 				p.draw(v, layOut(v, false, dpi), today)
 			}); err != nil {

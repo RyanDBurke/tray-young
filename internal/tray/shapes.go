@@ -15,7 +15,7 @@ type shape struct {
 	kind   shapeKind
 	size   image.Point
 	radius int // of a box's corners
-	line   int // how wide an outline is
+	line   int // how wide an outline is, or how far a glow goes
 }
 
 type shapeKind int
@@ -25,6 +25,7 @@ const (
 	outlineShape                  // the edge of such a box, inside its size
 	arrowShape                    // points left, at the score it's next to
 	gearShape                     // opens the menu
+	glowShape                     // a circle that fades away toward its edge
 )
 
 func (s shapes) mask(want shape) *image.Alpha {
@@ -45,6 +46,8 @@ func (s shape) draw() *image.Alpha {
 		return drawPoints(s.size, func(x, y float64) bool { return within(x, y, arrowCorners) })
 	case gearShape:
 		return drawPoints(s.size, inGear)
+	case glowShape:
+		return s.drawGlow()
 	}
 	mask := image.NewAlpha(image.Rectangle{Max: s.size})
 	for y := range s.size.Y {
@@ -57,6 +60,21 @@ func (s shape) draw() *image.Alpha {
 				part -= cover(out + float64(s.line))
 			}
 			mask.SetAlpha(x, y, color.Alpha{A: uint8(math.Round(part * 255))})
+		}
+	}
+	return mask
+}
+
+// drawGlow makes a circle that's solid up to line pixels from its edge, and fades from
+// there. It fades more slowly toward the edge, so that there's no edge to see.
+func (s shape) drawGlow() *image.Alpha {
+	mask := image.NewAlpha(image.Rectangle{Max: s.size})
+	radius := float64(min(s.size.X, s.size.Y)) / 2
+	for y := range s.size.Y {
+		for x := range s.size.X {
+			from := math.Hypot(float64(x)+.5-float64(s.size.X)/2, float64(y)+.5-float64(s.size.Y)/2)
+			part := min(max((radius-from)/float64(s.line), 0), 1)
+			mask.SetAlpha(x, y, color.Alpha{A: uint8(math.Round(part * part * 255))})
 		}
 	}
 	return mask

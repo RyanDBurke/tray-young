@@ -16,8 +16,8 @@ const allRows = (mostGames + 1) / 2
 
 // sizeChoice is what the menu's size setting shows.
 type sizeChoice struct {
-	now     int
-	biggest int // that fits on the screen
+	now   int
+	shown int // how many of sizes fit on the screen; the menu only has those
 }
 
 // realSize returns a size that can be picked. What's in the registry could be
@@ -45,13 +45,12 @@ func sizeFits(size, dpi int, work image.Rectangle) bool {
 }
 
 // chooseSize returns the size to use on a screen, given the one the user picked:
-// that one, or the biggest that fits. dpi is Windows' scaling.
+// that one, or the biggest that fits. dpi is Windows' scaling. Those up to 100% always
+// fit, so there's always one to use.
 func chooseSize(picked, dpi int, work image.Rectangle) sizeChoice {
-	biggest := normalSize
-	for _, size := range sizes {
-		if sizeFits(size, dpi, work) {
-			biggest = max(biggest, size)
-		}
+	shown := 0
+	for shown < len(sizes) && sizeFits(sizes[shown], dpi, work) {
+		shown++
 	}
-	return sizeChoice{now: min(realSize(picked), biggest), biggest: biggest}
+	return sizeChoice{now: min(realSize(picked), sizes[shown-1]), shown: shown}
 }
