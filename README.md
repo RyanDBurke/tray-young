@@ -14,7 +14,7 @@
 <h3 align="center">NBA scores and tip-off times, right from your Windows tray.</h3>
 
 <p align="center">
-  <img src="docs/showcase.gif" width="800" alt="A right-click on the basketball in the Windows tray opens a menu of all 30 teams, where the Dallas Mavericks are picked and get a star. Then the popup shows today's games, with the Mavericks' live game on top and the other scores below it. A click on Tomorrow shows the next day's tip-off times. It ends with the basketball, the name Tray Young and the tagline.">
+  <img src="docs/showcase.gif" width="800" alt="A right-click on the basketball in the Windows tray opens a menu of all 30 teams, where the Dallas Mavericks are picked and get a star. Then the popup shows today's games, with the Mavericks' live game on top. A click on Yesterday shows the final scores, and one on Tomorrow shows the tip-off times. It ends with the basketball, the name Tray Young and the tagline.">
 </p>
 
 ## Table of contents
