@@ -42,7 +42,7 @@ type menu struct {
 	fonts  fonts
 	shapes shapes
 	star   *image.NRGBA
-	balls  [sizeCount]*image.NRGBA // for the sizes
+	balls  []*image.NRGBA // for the sizes shown
 	light  bool
 
 	clicksFrom time.Time // clicks before this are ignored; see afterDoubleClick
@@ -99,9 +99,10 @@ func (m *menu) setSize(size int) error {
 		return err
 	}
 	m.fonts.delete()
-	m.size, m.dpi, m.layout = choice, dpi, layOutMenu(dpi)
+	m.size, m.dpi, m.layout = choice, dpi, layOutMenu(choice.shown, dpi)
 	m.at, _ = place(m.layout.size, m.icon, m.work, scale(screenGap, dpi))
 	m.fonts, m.shapes, m.star = fonts, shapes{}, art.Star(scale(starSize, dpi))
+	m.balls = make([]*image.NRGBA, choice.shown)
 	for i := range m.balls {
 		m.balls[i] = art.Ball(ballSize(i, dpi))
 	}
@@ -212,7 +213,7 @@ func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 				m.pick(m.lit)
 			}
 		default:
-			m.setLit(keyItem(m.lit, key, win.KeyDown(win.VK_SHIFT)))
+			m.setLit(keyItem(m.lit, key, win.KeyDown(win.VK_SHIFT), m.size.shown))
 		}
 		return 0
 	}
@@ -230,7 +231,7 @@ func (m *menu) draw(c win.Canvas) {
 	if m.light {
 		colors = lightPalette
 	}
-	painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}.menu(m.layout, m.teams, m.starts, m.size, m.balls[:], m.lit)
+	painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}.menu(m.layout, m.teams, m.starts, m.size.now, m.balls, m.lit)
 }
 
 // openMenu opens the menu, as Windows has asked for.
@@ -309,9 +310,9 @@ func (t *tray) menuPicked(item menuItem) {
 }
 
 // setSize changes the size of the open menu, and of the popup from then on, unless it
-// has that size already or it doesn't fit on the screen.
+// has that size already.
 func (t *tray) setSize(size int) {
-	if now := t.menu.size; size == now.now || size > now.biggest || t.menu.setSize(size) != nil {
+	if size == t.menu.size.now || t.menu.setSize(size) != nil {
 		return
 	}
 	t.size = size

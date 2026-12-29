@@ -57,12 +57,13 @@ const (
 type menuLayout struct {
 	size  image.Point
 	head  image.Rectangle
-	sizes image.Rectangle // the row with a basketball for each size
-	bar   image.Rectangle // around the buttons
-	items [itemCount]image.Rectangle
+	sizes image.Rectangle            // the row with a basketball for each size
+	bar   image.Rectangle            // around the buttons
+	items [itemCount]image.Rectangle // empty for a size that isn't shown
 }
 
-func layOutMenu(dpi int) menuLayout {
+// layOutMenu works out where everything goes, with the first few of sizes.
+func layOutMenu(shownSizes, dpi int) menuLayout {
 	s := func(size int) int { return scale(size, dpi) }
 	left, right := s(pad), s(popupWidth)-s(pad)
 	var l menuLayout
@@ -88,8 +89,8 @@ func layOutMenu(dpi int) menuLayout {
 	l.sizes = next(s(sizesHeight))
 	balls := l.sizes.Inset(s(sizesPad))
 	balls.Min.X = l.sizes.Min.X + s(sizesTextWidth)
-	for i := range sizes {
-		l.items[sizeItem+menuItem(i)] = column(balls, i, len(sizes), s(sizesPad))
+	for i := range shownSizes {
+		l.items[sizeItem+menuItem(i)] = column(balls, i, shownSizes, s(sizesPad))
 	}
 	l.bar = next(s(daysHeight))
 	// See games is where the popup's gear is, so that a click too many only goes
@@ -126,7 +127,8 @@ func (l menuLayout) itemAt(at image.Point) menuItem {
 
 // keyItem returns the item that a key moves to from another one, or the same one
 // if the key doesn't move. back is whether Shift is down, which turns Tab around.
-func keyItem(from menuItem, key int, back bool) menuItem {
+// Only the first few of sizes are shown, and no key moves to the others.
+func keyItem(from menuItem, key int, back bool, shownSizes int) menuItem {
 	switch key {
 	case win.VK_TAB, win.VK_LEFT, win.VK_RIGHT, win.VK_UP, win.VK_DOWN:
 	default:
@@ -135,7 +137,14 @@ func keyItem(from menuItem, key int, back bool) menuItem {
 	if from == noItem {
 		return 0
 	}
+	lastSize := sizeItem + menuItem(shownSizes) - 1
 	if key == win.VK_TAB {
+		switch {
+		case from == lastSize && !back:
+			return quitItem
+		case from == quitItem && back:
+			return lastSize
+		}
 		step := menuItem(1)
 		if back {
 			step = itemCount - 1
@@ -166,7 +175,7 @@ func keyItem(from menuItem, key int, back bool) menuItem {
 	case isSize && key == win.VK_DOWN:
 		return gamesItem
 	case isSize && key == win.VK_RIGHT:
-		return min(from+1, quitItem-1)
+		return min(from+1, lastSize)
 	case isSize && key == win.VK_LEFT:
 		return max(from-1, sizeItem)
 

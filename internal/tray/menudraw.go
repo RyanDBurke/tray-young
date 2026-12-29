@@ -17,16 +17,16 @@ const (
 	switchHeight = 16
 	switchPad    = 3 // around its knob
 	buttonInset  = 2 // from a button's edge to the line around a lit one's text
+	glowReach    = 8 // how far the current size's glow goes, if the row has room
 
-	fadedAlpha  = 0xA6 // how much a team that can't be picked fades
-	dullAlpha   = 0x99 // and the basketball of a size that isn't the current one
-	noRoomAlpha = 0xD9 // or that doesn't fit on the screen
+	fadedAlpha = 0xA6 // how much a team that can't be picked fades
+	dullAlpha  = 0x99 // and the basketball of a size that isn't the current one
 )
 
 // menu draws the whole menu. teams are the user's, starts is whether the app starts
-// with Windows, size is the size setting, balls has a basketball for each of sizes, and
+// with Windows, size is the current size, balls has a basketball for each size shown, and
 // lit is the item that the mouse or the keyboard is on.
-func (p painter) menu(l menuLayout, teams []string, starts bool, size sizeChoice, balls []*image.NRGBA, lit menuItem) {
+func (p painter) menu(l menuLayout, teams []string, starts bool, size int, balls []*image.NRGBA, lit menuItem) {
 	p.Fill(p.back)
 
 	p.write(p.fonts.notice, l.head, 0, "My teams", p.text)
@@ -132,16 +132,16 @@ func switchParts(row image.Rectangle, on bool, dpi int) (track, knob image.Recta
 }
 
 // sizeRow draws the size, and a basketball for each one that can be picked, from the
-// smallest up. All but the current one are dull. The number is the size that the mouse
+// smallest up. The current one glows, and the others are dull. The number is the size that the mouse
 // or the keyboard is on, or else the current one.
-func (p painter) sizeRow(l menuLayout, size sizeChoice, balls []*image.NRGBA, lit menuItem) {
+func (p painter) sizeRow(l menuLayout, size int, balls []*image.NRGBA, lit menuItem) {
 	p.outline(l.sizes, tileRadius, tileLine, p.over)
 	inside := l.sizes
 	inside.Min.X += p.scale(rowPad)
 	p.write(p.fonts.day, inside, 0, "Size", p.text)
 	shown, isLit := sizeOf(lit)
 	if !isLit {
-		shown = size.now
+		shown = size
 	}
 	number := inside
 	number.Max.X = l.items[sizeItem].Min.X - p.scale(sizesPad)
@@ -156,16 +156,16 @@ func (p painter) sizeRow(l menuLayout, size sizeChoice, balls []*image.NRGBA, li
 			p.outline(box, dayRadius, tileLine, p.upcoming)
 		}
 		at := image.Rectangle{Max: ball.Rect.Size()}.Add(textIn(box, ball.Rect.Size(), 1))
-		p.Image(at.Min, ball)
-		switch {
-		case sizes[i] > size.biggest:
-			behind.A = noRoomAlpha
-		case sizes[i] != size.now:
-			behind.A = dullAlpha
-		default:
-			continue
+		if sizes[i] == size {
+			reach := min(p.scale(glowReach), (l.sizes.Dy()-at.Dy())/2-p.scale(tileLine))
+			glow := shape{kind: glowShape, line: reach}
+			p.shapeOf(at.Inset(-reach), glow, p.glow)
 		}
-		p.box(at, 0, behind)
+		p.Image(at.Min, ball)
+		if sizes[i] != size {
+			behind.A = dullAlpha
+			p.box(at, 0, behind)
+		}
 	}
 }
 

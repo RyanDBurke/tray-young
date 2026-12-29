@@ -28,7 +28,16 @@ func TestShapes(t *testing.T) {
 		if at(gear, 0, 0) != 0 || at(gear, middle, middle) != 0 || at(gear, middle, size/4) != 255 {
 			t.Errorf("gear of %d: corner %d, hole %d, ring %d", size, at(gear, 0, 0), at(gear, middle, middle), at(gear, middle, size/4))
 		}
-		for _, s := range []shape{box, outline, arrow, gear} {
+		glow := shape{kind: glowShape, size: full, line: size / 4}
+		if at(glow, 0, 0) != 0 || at(glow, 0, middle) > 10 || at(glow, middle, middle) != 255 {
+			t.Errorf("glow of %d: corner %d, side %d, middle %d", size, at(glow, 0, 0), at(glow, 0, middle), at(glow, middle, middle))
+		}
+		for x := range middle {
+			if at(glow, x, middle) > at(glow, x+1, middle) {
+				t.Errorf("glow of %d gets fainter toward the middle, at %d", size, x)
+			}
+		}
+		for _, s := range []shape{box, outline, arrow, gear, glow} {
 			mask, soft := kept.mask(s), 0
 			if mask.Bounds() != (image.Rectangle{Max: full}) {
 				t.Errorf("%+v: got %v", s, mask.Bounds())
@@ -43,7 +52,7 @@ func TestShapes(t *testing.T) {
 			}
 		}
 	}
-	if len(kept) != 5*4 {
-		t.Errorf("kept %d shapes, want 20", len(kept))
+	if len(kept) != 5*5 {
+		t.Errorf("kept %d shapes, want 25", len(kept))
 	}
 }
