@@ -36,6 +36,12 @@ const (
 	itemCount
 )
 
+// What's in the question that Quit app asks, which is on top of the rest.
+const (
+	confirmItem menuItem = itemCount + iota // Quit
+	cancelItem
+)
+
 // Sizes in the menu at 100% scaling, in pixels. It's as wide as the popup, and has
 // the same space around everything.
 const (
@@ -101,6 +107,53 @@ func layOutMenu(shownSizes, dpi int) menuLayout {
 	}
 	l.size = image.Pt(s(popupWidth), y) // y includes the space below the last part
 	return l
+}
+
+// Sizes in the question at 100% scaling, in pixels.
+const (
+	questionWidth  = 272
+	questionPad    = 16 // inside its edges, and above the buttons
+	questionRadius = 8
+	titleHeight    = 22
+	noteGap        = 4 // between the title and the note
+	noteHeight     = 18
+	answerHeight   = 32
+	answerGap      = 8
+)
+
+// questionLayout is where everything in the question goes.
+type questionLayout struct {
+	box, title, note image.Rectangle
+	confirm, cancel  image.Rectangle
+}
+
+// layOutQuestion puts the question in the middle of a menu of some size.
+func layOutQuestion(menu image.Point, dpi int) questionLayout {
+	s := func(size int) int { return scale(size, dpi) }
+	size := image.Pt(s(questionWidth), 3*s(questionPad)+s(titleHeight)+s(noteGap)+s(noteHeight)+s(answerHeight))
+	at := menu.Sub(size).Div(2)
+	var q questionLayout
+	q.box = image.Rectangle{Min: at, Max: at.Add(size)}
+	inside := q.box.Inset(s(questionPad))
+	q.title, q.note = inside, inside
+	q.title.Max.Y = q.title.Min.Y + s(titleHeight)
+	q.note.Min.Y = q.title.Max.Y + s(noteGap)
+	q.note.Max.Y = q.note.Min.Y + s(noteHeight)
+	answers := inside
+	answers.Min.Y = answers.Max.Y - s(answerHeight)
+	q.confirm, q.cancel = column(answers, 0, 2, s(answerGap)), column(answers, 1, 2, s(answerGap))
+	return q
+}
+
+// itemAt returns the button at a point in the menu, or noItem.
+func (q questionLayout) itemAt(at image.Point) menuItem {
+	switch {
+	case at.In(q.confirm):
+		return confirmItem
+	case at.In(q.cancel):
+		return cancelItem
+	}
+	return noItem
 }
 
 // sizeOf returns the size that an item is for.
@@ -185,6 +238,22 @@ func keyItem(from menuItem, key int, back bool, shownSizes int) menuItem {
 		return min(from+1, gamesItem)
 	case from >= quitItem && key == win.VK_LEFT:
 		return max(from-1, quitItem)
+	}
+	return from
+}
+
+// questionKey is keyItem for the question. Its two buttons are next to each other.
+func questionKey(from menuItem, key int) menuItem {
+	switch key {
+	case win.VK_TAB, win.VK_LEFT, win.VK_RIGHT, win.VK_UP, win.VK_DOWN:
+	default:
+		return from
+	}
+	switch {
+	case from == noItem, key == win.VK_RIGHT, key == win.VK_TAB && from == confirmItem:
+		return cancelItem
+	case key == win.VK_LEFT, key == win.VK_TAB:
+		return confirmItem
 	}
 	return from
 }

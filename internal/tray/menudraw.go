@@ -169,6 +169,26 @@ func (p painter) sizeRow(l menuLayout, size int, balls []*image.NRGBA, lit menuI
 	}
 }
 
+// What the question says.
+const (
+	quitTitle = "Quit?"
+	quitNote  = "You won't see scores until you reopen the app."
+)
+
+// question dims a menu of some size and asks whether to quit on top of it. lit is the
+// button that the mouse or the keyboard is on.
+func (p painter) question(menu image.Point, q questionLayout, lit menuItem) {
+	p.box(image.Rectangle{Max: menu}, 0, p.veil)
+	p.box(q.box, questionRadius, p.back)
+	p.outline(q.box, questionRadius, tileLine, p.upcoming)
+	p.write(p.fonts.notice, q.title, 1, quitTitle, p.text)
+	p.write(p.fonts.small, q.note, 1, quitNote, p.dim)
+	p.box(q.confirm, pickerRadius, p.fill)
+	p.menuButton("Quit", q.confirm, p.quit, lit == confirmItem)
+	p.box(q.cancel, pickerRadius, p.text)
+	p.menuButton("Cancel", q.cancel, p.back, lit == cancelItem)
+}
+
 // menuButton writes a button's text, with a line around it if it's lit.
 func (p painter) menuButton(text string, box image.Rectangle, col color.NRGBA, lit bool) {
 	if lit {
