@@ -41,6 +41,7 @@ func TestPickItem(t *testing.T) {
 		{"Clear teams", []string{"BOS", "OKC"}, clearItem, nil, true},
 		{"Clear teams without any", nil, clearItem, nil, false},
 		{"Start with Windows", []string{"OKC"}, startItem, []string{"OKC"}, false},
+		{"why?", []string{"OKC"}, whyItem, []string{"OKC"}, false},
 		{"a size", []string{"OKC"}, sizeItem, []string{"OKC"}, false},
 		{"See games", []string{"OKC"}, gamesItem, []string{"OKC"}, false},
 		{"Quit app", []string{"OKC"}, quitItem, []string{"OKC"}, false},
@@ -95,11 +96,17 @@ func TestLayOutMenu(t *testing.T) {
 				t.Errorf("%d DPI: item %d is at %v, in %v", dpi, i, box, inside)
 			}
 			for j, other := range l.items[:i] {
+				if menuItem(i) == whyItem && menuItem(j) == startItem {
+					continue // it's in that row; see TestWhyInItsRow
+				}
 				if box.Overlaps(other) {
 					t.Errorf("%d DPI: items %d and %d overlap", dpi, j, i)
 				}
 			}
 			for _, at := range []image.Point{box.Min, box.Max.Sub(image.Pt(1, 1)), box.Min.Add(box.Max).Div(2)} {
+				if menuItem(i) == startItem && at.In(l.items[whyItem]) {
+					continue
+				}
 				if got := l.itemAt(at); got != menuItem(i) {
 					t.Errorf("%d DPI: %v is on item %d, want %d", dpi, at, got, i)
 				}
@@ -243,7 +250,11 @@ func TestKeyItem(t *testing.T) {
 		{"right from the last team", 29, win.VK_RIGHT, false, 29},
 		{"up to the teams", startItem, win.VK_UP, false, 25},
 		{"left in the row", startItem, win.VK_LEFT, false, startItem},
-		{"right in the row", startItem, win.VK_RIGHT, false, startItem},
+		{"right to why?", startItem, win.VK_RIGHT, false, whyItem},
+		{"left from why?", whyItem, win.VK_LEFT, false, startItem},
+		{"right in the row", whyItem, win.VK_RIGHT, false, whyItem},
+		{"up from why?", whyItem, win.VK_UP, false, 25},
+		{"down from why?", whyItem, win.VK_DOWN, false, sizeItem},
 		{"down to the size", startItem, win.VK_DOWN, false, sizeItem},
 		{"to a bigger size", sizeItem, win.VK_RIGHT, false, sizeItem + 1},
 		{"to a smaller size", sizeItem + 1, win.VK_LEFT, false, sizeItem},
@@ -259,6 +270,8 @@ func TestKeyItem(t *testing.T) {
 		{"up from the buttons", quitItem, win.VK_UP, false, sizeItem},
 		{"down from the bottom", quitItem, win.VK_DOWN, false, quitItem},
 		{"Tab", 29, win.VK_TAB, false, startItem},
+		{"Tab to why?", startItem, win.VK_TAB, false, whyItem},
+		{"Tab from why?", whyItem, win.VK_TAB, false, sizeItem},
 		{"Tab from the end", gamesItem, win.VK_TAB, false, 0},
 		{"Shift+Tab", startItem, win.VK_TAB, true, 29},
 		{"Shift+Tab from the start", 0, win.VK_TAB, true, gamesItem},
