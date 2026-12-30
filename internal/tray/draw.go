@@ -40,7 +40,8 @@ type palette struct {
 	fill            color.NRGBA // of a live game and the day selector
 	upcoming        color.NRGBA // of an upcoming game
 	over            color.NRGBA // of one that's over, which is fainter
-	quit            color.NRGBA // Quit app's text
+	quit            color.NRGBA // the text of Quit app, and of Quit in its question
+	veil            color.NRGBA // over the menu while it asks that
 	starLine        color.NRGBA // around the star, which is yellow and hard to see on white
 	chipLine        color.NRGBA // so that a black team shows on a dark popup
 	glow            color.NRGBA // around the current size's basketball
@@ -50,12 +51,12 @@ var (
 	darkPalette = palette{
 		back: hex(0x12161C), text: hex(0xFFFFFF), dim: hex(0xA3ACB8),
 		fill: hex(0x232A34), upcoming: hex(0x5F6B7C), over: hex(0x343D4A), quit: hex(0xFF7B72), chipLine: color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0x66},
-		glow: hex(0xFFDC85),
+		glow: hex(0xFFDC85), veil: color.NRGBA{A: 0x99},
 	}
 	lightPalette = palette{
 		back: hex(0xFFFFFF), text: hex(0x12161C), dim: hex(0x5A6370),
 		fill: hex(0xE9EDF2), upcoming: hex(0x8A94A2), over: hex(0xCBD2DB), quit: hex(0xC62828), chipLine: color.NRGBA{A: 0x40},
-		starLine: hex(0x12161C), glow: hex(0xFFC53D),
+		starLine: hex(0x12161C), glow: hex(0xFFC53D), veil: color.NRGBA{A: 0x73},
 	}
 
 	black, white = hex(0x000000), hex(0xFFFFFF)

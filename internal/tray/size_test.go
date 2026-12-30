@@ -155,7 +155,9 @@ func TestDrawAtEverySize(t *testing.T) {
 				for i := range sizes {
 					balls = append(balls, art.Ball(ballSize(i, dpi)))
 				}
-				p.menu(layOutMenu(len(balls), dpi), []string{"DEN"}, true, normalSize, balls, sizeItem)
+				l := layOutMenu(len(balls), dpi)
+				p.menu(l, []string{"DEN"}, true, normalSize, balls, sizeItem)
+				p.question(l.size, layOutQuestion(l.size, dpi), cancelItem)
 				v := night(5, 1, "old")
 				p.draw(v, layOut(v, false, dpi), today)
 			}); err != nil {

@@ -23,7 +23,7 @@ const heldRoom = 6
 // every pick and can't look like the popup. Only the tray's thread touches it.
 type menu struct {
 	hwnd   windows.HWND        // 0 if it couldn't be made
-	picked func(item menuItem) // called when the user picks something
+	picked func(item menuItem) // called when the user picks something; Quit app only counts once it's confirmed
 
 	// Only set while it's open.
 	open   bool
@@ -44,6 +44,9 @@ type menu struct {
 	star   *image.NRGBA
 	balls  []*image.NRGBA // for the sizes shown
 	light  bool
+
+	asking   bool // whether to quit; see ask
+	question questionLayout
 
 	clicksFrom time.Time // clicks before this are ignored; see afterDoubleClick
 }
@@ -100,6 +103,7 @@ func (m *menu) setSize(size int) error {
 	}
 	m.fonts.delete()
 	m.size, m.dpi, m.layout = choice, dpi, layOutMenu(choice.shown, dpi)
+	m.question = layOutQuestion(m.layout.size, dpi)
 	m.at, _ = place(m.layout.size, m.icon, m.work, scale(screenGap, dpi))
 	m.fonts, m.shapes, m.star = fonts, shapes{}, art.Star(scale(starSize, dpi))
 	m.balls = make([]*image.NRGBA, choice.shown)
@@ -140,6 +144,9 @@ func (m *menu) itemUnder(mouse image.Point) menuItem {
 		return m.lit
 	}
 	m.held = image.Rectangle{}
+	if m.asking {
+		return m.question.itemAt(mouse.Sub(m.at.Min))
+	}
 	return m.layout.itemAt(mouse.Sub(m.at.Min))
 }
 
@@ -207,12 +214,20 @@ func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		}
 		switch key := int(wParam); key {
 		case win.VK_ESCAPE:
-			m.close()
+			if m.asking {
+				m.stopAsking()
+			} else {
+				m.close()
+			}
 		case win.VK_RETURN, win.VK_SPACE:
 			if lParam&(1<<30) == 0 { // not when it's held down
 				m.pick(m.lit)
 			}
 		default:
+			if m.asking {
+				m.setLit(questionKey(m.lit, key))
+				return 0
+			}
 			m.setLit(keyItem(m.lit, key, win.KeyDown(win.VK_SHIFT), m.size.shown))
 		}
 		return 0
@@ -221,9 +236,31 @@ func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 }
 
 func (m *menu) pick(item menuItem) {
-	if item != noItem {
+	switch item {
+	case noItem:
+	case quitItem:
+		m.ask()
+	case cancelItem:
+		m.stopAsking()
+	default:
 		m.picked(item)
 	}
+}
+
+// ask asks whether to quit, on top of the menu. Until it's answered, nothing else in
+// the menu can be picked, and a click there does nothing: the second half of a double
+// click on Quit app mustn't close the question. Cancel is lit, so that Enter twice
+// doesn't quit.
+func (m *menu) ask() {
+	m.asking, m.lit, m.held = true, cancelItem, image.Rectangle{}
+	_ = m.show() // if it fails, only the picture is old
+}
+
+// stopAsking goes back to the menu as it was.
+func (m *menu) stopAsking() {
+	m.asking, m.lit = false, quitItem
+	m.clicksFrom = afterDoubleClick() // there are teams behind Cancel
+	_ = m.show()                      // if it fails, only the picture is old
 }
 
 func (m *menu) draw(c win.Canvas) {
@@ -231,7 +268,11 @@ func (m *menu) draw(c win.Canvas) {
 	if m.light {
 		colors = lightPalette
 	}
-	painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}.menu(m.layout, m.teams, m.starts, m.size.now, m.balls, m.lit)
+	p := painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}
+	p.menu(m.layout, m.teams, m.starts, m.size.now, m.balls, m.lit)
+	if m.asking {
+		p.question(m.layout.size, m.question, m.lit)
+	}
 }
 
 // openMenu opens the menu, as Windows has asked for.
@@ -272,7 +313,8 @@ func (t *tray) menuToPopup() {
 
 // afterDoubleClick is when a click can't be the second half of a double click
 // that started now. When the popup and the menu take each other's place, that half
-// would go straight back, or pick another day.
+// would go straight back, or pick another day. When the question closes, it would pick
+// a team.
 func afterDoubleClick() time.Time {
 	return time.Now().Add(win.DoubleClickTime())
 }
@@ -280,7 +322,7 @@ func afterDoubleClick() time.Time {
 // menuPicked does what the user picked in the menu.
 func (t *tray) menuPicked(item menuItem) {
 	switch item {
-	case quitItem:
+	case confirmItem:
 		t.menu.close()
 		win.DestroyWindow(t.hwnd)
 		return

@@ -26,8 +26,8 @@ func TestColors(t *testing.T) {
 			{"dimmed text on a live game", p.dim, p.fill, 4.5},
 			{"the outline of an upcoming game", p.upcoming, p.back, 3},
 			{"the outline of a live game", p.outlineOf(liveTile), p.back, 3},
-			{"Quit app", p.quit, p.fill, 4.5},
-			{"See games", p.back, p.text, 4.5},
+			{"Quit app and Quit", p.quit, p.fill, 4.5},
+			{"See games and Cancel", p.back, p.text, 4.5},
 			{"the switch when it's on", p.text, p.fill, 3},
 			{"its knob when it's off", p.dim, p.fill, 3},
 			{"Clear teams, when there are none", p.dim, p.fill, 4.5},
@@ -105,6 +105,11 @@ func TestTextFits(t *testing.T) {
 			for item, name := range map[menuItem]string{clearItem: "Clear teams", gamesItem: "See games", quitItem: "Quit app"} {
 				fits(f.day, name, buttons[item].Dx()-2*s(daysPad))
 			}
+			question := layOutQuestion(layOutMenu(len(sizes), dpi).size, dpi)
+			fits(f.notice, quitTitle, question.title.Dx())
+			fits(f.small, quitNote, question.note.Dx())
+			fits(f.day, "Quit", question.confirm.Dx()-2*s(daysPad))
+			fits(f.day, "Cancel", question.cancel.Dx()-2*s(daysPad))
 			sizeText := s(sizesTextWidth) - s(rowPad) - s(sizesPad)
 			fits(f.day, "200%", sizeText-c.TextSize(f.day, "Size").X-s(menuHeadPad))
 			inside := s(popupWidth) - 2*s(pad)

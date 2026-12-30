@@ -50,11 +50,11 @@ You need Windows 11. It hasn't been tried on Windows 10.
 
 **If you can't see the icon:** click the **^** arrow by the clock, and drag the basketball onto the taskbar.
 
-**To update:** click the gear, then **Quit app**, and replace the files with the new ones.
+**To update:** click the gear, then **Quit app** and **Quit**, and replace the files with the new ones.
 
 ## Uninstall
 
-1. Click the gear, then **Quit app**.
+1. Click the gear, then **Quit app** and **Quit**.
 2. Delete the folder you extracted it to.
 3. Run this in PowerShell to remove its settings, and its entry in the apps that start with Windows:
 
