@@ -17,6 +17,8 @@ const (
 	switchHeight = 16
 	switchPad    = 3 // around its knob
 	buttonInset  = 2 // from a button's edge to the line around a lit one's text
+	subtextGap   = 5 // before (recommended), and before why?
+	whyRoom      = 3 // from why? to the line around it when it's lit
 	glowReach    = 8 // how far the current size's glow goes, if the row has room
 
 	fadedAlpha = 0xA6 // how much a team that can't be picked fades
@@ -38,7 +40,7 @@ func (p painter) menu(l menuLayout, teams []string, starts bool, size int, balls
 	for i, team := range games.Teams {
 		p.menuTeam(team.Abbr, l.items[i], teams, menuItem(i) == lit)
 	}
-	p.startRow(l.items[startItem], starts, lit == startItem)
+	p.startRow(l.items[startItem], starts, lit)
 	p.sizeRow(l, size, balls, lit)
 
 	p.box(l.bar, pickerRadius, p.fill)
@@ -92,11 +94,18 @@ func (p painter) menuTeam(abbr string, box image.Rectangle, teams []string, lit 
 	}
 }
 
+// What the Start with Windows row says.
+const (
+	startText       = "Start with Windows"
+	recommendedText = "(recommended)"
+	whyText         = "why?"
+)
+
 // startRow draws Start with Windows, and its switch. When that's on, it's filled and
 // its knob is on the other side, so it doesn't depend on color.
-func (p painter) startRow(box image.Rectangle, on, lit bool) {
+func (p painter) startRow(box image.Rectangle, on bool, lit menuItem) {
 	line := p.over
-	if lit {
+	if lit == startItem {
 		line = p.upcoming
 		p.box(box, tileRadius, p.fill)
 	}
@@ -104,7 +113,18 @@ func (p painter) startRow(box image.Rectangle, on, lit bool) {
 	inside := box
 	inside.Min.X += p.scale(rowPad)
 	inside.Max.X -= p.scale(rowPad)
-	p.write(p.fonts.day, inside, 0, "Start with Windows", p.text)
+	p.write(p.fonts.day, inside, 0, startText, p.text)
+
+	recommended, why := p.startSubtext(box)
+	p.write(p.fonts.subtext, recommended, 0, recommendedText, p.dim)
+	whyColor := p.dim
+	if lit == whyItem {
+		whyColor = p.text
+		p.outline(why.Inset(-p.scale(whyRoom)), dayRadius, tileLine, p.upcoming)
+	}
+	p.write(p.fonts.subtext, why, 0, whyText, whyColor)
+	why.Min.Y = why.Max.Y - p.scale(tileLine) // the line under it
+	p.box(why, 0, whyColor)
 
 	track, knob := switchParts(inside, on, p.dpi)
 	if on {
@@ -114,6 +134,21 @@ func (p painter) startRow(box image.Rectangle, on, lit bool) {
 		p.outline(track, switchHeight/2, tileLine, p.upcoming)
 		p.box(knob, switchHeight/2-switchPad, p.dim)
 	}
+}
+
+// startSubtext returns where the small text after Start with Windows goes, in its row.
+func (p painter) startSubtext(row image.Rectangle) (recommended, why image.Rectangle) {
+	x := row.Min.X + p.scale(rowPad) + p.TextSize(p.fonts.day, startText).X
+	// next returns where the next text goes, from the left.
+	next := func(text string) image.Rectangle {
+		size := p.TextSize(p.fonts.subtext, text)
+		x += p.scale(subtextGap)
+		at := image.Pt(x, row.Min.Y+(row.Dy()-size.Y)/2)
+		x += size.X
+		return image.Rectangle{Min: at, Max: at.Add(size)}
+	}
+	recommended = next(recommendedText)
+	return recommended, next(whyText)
 }
 
 // switchParts returns where a switch and its knob go, at the right end of a row.
@@ -175,12 +210,38 @@ const (
 	quitNote  = "You won't see scores until you reopen the app."
 )
 
+// What the box that why? opens says. Each note is a line.
+const whyTitle = "Why start with Windows?"
+
+var whyNotes = [...]string{
+	"Tray Young is lightweight, and it's ready",
+	"as soon as you turn on your PC. Otherwise,",
+	"you'd have to open it yourself every time.",
+}
+
+// boxOnTop dims a menu of some size and draws an empty box on top of it.
+func (p painter) boxOnTop(menu image.Point, box image.Rectangle) {
+	p.box(image.Rectangle{Max: menu}, 0, p.veil)
+	p.box(box, questionRadius, p.back)
+	p.outline(box, questionRadius, tileLine, p.upcoming)
+}
+
+// why dims a menu of some size and says why to start with Windows on top of it. lit is
+// Got it if the mouse or the keyboard is on that.
+func (p painter) why(menu image.Point, w whyLayout, lit menuItem) {
+	p.boxOnTop(menu, w.box)
+	p.write(p.fonts.notice, w.title, 1, whyTitle, p.text)
+	for i, note := range whyNotes {
+		p.write(p.fonts.small, w.notes[i], 1, note, p.dim)
+	}
+	p.box(w.gotIt, pickerRadius, p.text)
+	p.menuButton("Got it", w.gotIt, p.back, lit == gotItItem)
+}
+
 // question dims a menu of some size and asks whether to quit on top of it. lit is the
 // button that the mouse or the keyboard is on.
 func (p painter) question(menu image.Point, q questionLayout, lit menuItem) {
-	p.box(image.Rectangle{Max: menu}, 0, p.veil)
-	p.box(q.box, questionRadius, p.back)
-	p.outline(q.box, questionRadius, tileLine, p.upcoming)
+	p.boxOnTop(menu, q.box)
 	p.write(p.fonts.notice, q.title, 1, quitTitle, p.text)
 	p.write(p.fonts.small, q.note, 1, quitNote, p.dim)
 	p.box(q.confirm, pickerRadius, p.fill)

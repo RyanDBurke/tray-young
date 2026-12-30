@@ -26,6 +26,7 @@ const sizeCount = menuItem(len(sizes))
 // What's below the teams.
 const (
 	startItem menuItem = teamCount + iota // Start with Windows
+	whyItem                               // why?, which is in the same row
 	sizeItem                              // the first of sizes, and the rest after it
 )
 
@@ -40,6 +41,7 @@ const (
 const (
 	confirmItem menuItem = itemCount + iota // Quit
 	cancelItem
+	gotItItem // in the box that why? opens instead
 )
 
 // Sizes in the menu at 100% scaling, in pixels. It's as wide as the popup, and has
@@ -51,6 +53,11 @@ const (
 	menuHeadPad    = 2 // left and right of the top line
 	menuTeamHeight = 34
 	menuRowHeight  = 30 // Start with Windows
+
+	// Where a click is on why?, from the left of that row. It's wider than the text,
+	// which isn't in quite the same place at every scaling.
+	whyLeft  = 157
+	whyWidth = 52
 
 	sizesHeight    = 34
 	sizesPad       = 3  // around the basketballs, and between them
@@ -91,7 +98,11 @@ func layOutMenu(shownSizes, dpi int) menuLayout {
 		row.Max.Y = row.Min.Y + s(menuTeamHeight)
 		l.items[i] = column(row, i%menuColumns, menuColumns, s(tileGap))
 	}
-	l.items[startItem] = next(s(menuRowHeight))
+	row := next(s(menuRowHeight))
+	l.items[startItem] = row
+	row.Min.X += s(whyLeft)
+	row.Max.X = row.Min.X + s(whyWidth)
+	l.items[whyItem] = row
 	l.sizes = next(s(sizesHeight))
 	balls := l.sizes.Inset(s(sizesPad))
 	balls.Min.X = l.sizes.Min.X + s(sizesTextWidth)
@@ -156,6 +167,41 @@ func (q questionLayout) itemAt(at image.Point) menuItem {
 	return noItem
 }
 
+// whyLayout is where everything in the box that why? opens goes.
+type whyLayout struct {
+	box, title image.Rectangle
+	notes      [len(whyNotes)]image.Rectangle
+	gotIt      image.Rectangle
+}
+
+// layOutWhy puts that box in the middle of a menu of some size. It looks like the
+// question.
+func layOutWhy(menu image.Point, dpi int) whyLayout {
+	s := func(size int) int { return scale(size, dpi) }
+	size := image.Pt(s(questionWidth), 3*s(questionPad)+s(titleHeight)+s(noteGap)+len(whyNotes)*s(noteHeight)+s(answerHeight))
+	at := menu.Sub(size).Div(2)
+	var w whyLayout
+	w.box = image.Rectangle{Min: at, Max: at.Add(size)}
+	inside := w.box.Inset(s(questionPad))
+	w.title, w.gotIt = inside, inside
+	w.title.Max.Y = w.title.Min.Y + s(titleHeight)
+	y := w.title.Max.Y + s(noteGap)
+	for i := range w.notes {
+		w.notes[i] = image.Rect(inside.Min.X, y, inside.Max.X, y+s(noteHeight))
+		y += s(noteHeight)
+	}
+	w.gotIt.Min.Y = w.gotIt.Max.Y - s(answerHeight)
+	return w
+}
+
+// itemAt returns the button at a point in the menu, or noItem.
+func (w whyLayout) itemAt(at image.Point) menuItem {
+	if at.In(w.gotIt) {
+		return gotItItem
+	}
+	return noItem
+}
+
 // sizeOf returns the size that an item is for.
 func sizeOf(item menuItem) (size int, ok bool) {
 	if item < sizeItem || item >= sizeItem+sizeCount {
@@ -170,6 +216,10 @@ func ballSize(i, dpi int) int { return scale(leastBall+i*ballStep, dpi) }
 
 // itemAt returns what's at a point in the menu, or noItem.
 func (l menuLayout) itemAt(at image.Point) menuItem {
+	// First, because it's inside the row that turns starting with Windows on or off.
+	if at.In(l.items[whyItem]) {
+		return whyItem
+	}
 	for i, box := range l.items {
 		if at.In(box) {
 			return menuItem(i)
@@ -218,10 +268,14 @@ func keyItem(from menuItem, key int, back bool, shownSizes int) menuItem {
 	case from < teamCount && key == win.VK_DOWN:
 		return min(from+menuColumns, startItem) // which is below the last row
 
-	case from == startItem && key == win.VK_UP:
+	case (from == startItem || from == whyItem) && key == win.VK_UP:
 		return teamCount - menuColumns
-	case from == startItem && key == win.VK_DOWN:
+	case (from == startItem || from == whyItem) && key == win.VK_DOWN:
 		return sizeItem
+	case from == startItem && key == win.VK_RIGHT:
+		return whyItem
+	case from == whyItem && key == win.VK_LEFT:
+		return startItem
 
 	case isSize && key == win.VK_UP:
 		return startItem
@@ -254,6 +308,15 @@ func questionKey(from menuItem, key int) menuItem {
 		return cancelItem
 	case key == win.VK_LEFT, key == win.VK_TAB:
 		return confirmItem
+	}
+	return from
+}
+
+// whyKey is keyItem for the box that why? opens, which has only one button.
+func whyKey(from menuItem, key int) menuItem {
+	switch key {
+	case win.VK_TAB, win.VK_LEFT, win.VK_RIGHT, win.VK_UP, win.VK_DOWN:
+		return gotItItem
 	}
 	return from
 }

@@ -22,9 +22,16 @@ const (
 // addFont gives the font to Windows, once.
 var addFont = sync.OnceValue(func() error { return win.AddFont(fontFile) })
 
+// Subtext is much smaller than the rest. At the menu's smallest size on a screen
+// without scaling, it would be too small to read, so there's a limit, in real pixels.
+const (
+	subtextSize  = 10 // at 100% scaling
+	leastSubtext = 9
+)
+
 // fonts is what the popup's text is written in, at one scaling.
 type fonts struct {
-	small, day, notice, score win.Font
+	subtext, small, day, notice, score win.Font
 
 	digit int // how wide the widest digit of a score is
 }
@@ -35,14 +42,15 @@ func makeFonts(dpi int) (f fonts, err error) {
 	}
 	for _, want := range []struct {
 		font *win.Font
-		size int // at 100% scaling
+		size int // in pixels
 	}{
-		{&f.small, 14},
-		{&f.day, 15},
-		{&f.notice, 18},
-		{&f.score, 19},
+		{&f.subtext, max(scale(subtextSize, dpi), leastSubtext)},
+		{&f.small, scale(14, dpi)},
+		{&f.day, scale(15, dpi)},
+		{&f.notice, scale(18, dpi)},
+		{&f.score, scale(19, dpi)},
 	} {
-		if *want.font, err = win.NewFont(fontName, fontWeight, scale(want.size, dpi)); err != nil {
+		if *want.font, err = win.NewFont(fontName, fontWeight, want.size); err != nil {
 			f.delete()
 			return fonts{}, err
 		}
@@ -60,7 +68,7 @@ func makeFonts(dpi int) (f fonts, err error) {
 }
 
 func (f fonts) delete() {
-	for _, font := range []win.Font{f.small, f.day, f.notice, f.score} {
+	for _, font := range []win.Font{f.subtext, f.small, f.day, f.notice, f.score} {
 		font.Delete()
 	}
 }

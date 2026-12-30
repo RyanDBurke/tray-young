@@ -41,7 +41,7 @@ type palette struct {
 	upcoming        color.NRGBA // of an upcoming game
 	over            color.NRGBA // of one that's over, which is fainter
 	quit            color.NRGBA // the text of Quit app, and of Quit in its question
-	veil            color.NRGBA // over the menu while it asks that
+	veil            color.NRGBA // over the menu while a box is on top of it
 	starLine        color.NRGBA // around the star, which is yellow and hard to see on white
 	chipLine        color.NRGBA // so that a black team shows on a dark popup
 	glow            color.NRGBA // around the current size's basketball

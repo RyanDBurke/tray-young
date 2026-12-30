@@ -113,7 +113,22 @@ func TestTextFits(t *testing.T) {
 			sizeText := s(sizesTextWidth) - s(rowPad) - s(sizesPad)
 			fits(f.day, "200%", sizeText-c.TextSize(f.day, "Size").X-s(menuHeadPad))
 			inside := s(popupWidth) - 2*s(pad)
-			fits(f.day, "Start with Windows", inside-2*s(rowPad)-s(switchWidth)-s(pad))
+			why := layOutWhy(layOutMenu(len(sizes), dpi).size, dpi)
+			fits(f.notice, whyTitle, why.title.Dx())
+			for i, note := range whyNotes {
+				fits(f.small, note, why.notes[i].Dx())
+			}
+			fits(f.day, "Got it", why.gotIt.Dx()-2*s(daysPad))
+			// All of why? can be clicked, and it's clear of the switch.
+			row := buttons[startItem]
+			_, text := painter{Canvas: c, fonts: f, dpi: dpi}.startSubtext(row)
+			if !text.In(buttons[whyItem]) {
+				t.Errorf("%d DPI: why? is at %v, and can be clicked at %v", dpi, text, buttons[whyItem])
+			}
+			row.Max.X -= s(rowPad)
+			if track, _ := switchParts(row, true, dpi); buttons[whyItem].Max.X+s(pad) > track.Min.X {
+				t.Errorf("%d DPI: why? at %v is too close to the switch at %v", dpi, buttons[whyItem], track)
+			}
 			fits(f.small, "Schedule from 10:30 PM. 15 games couldn't be read", inside-2*s(messagePad))
 			fits(f.notice, "Getting yesterday's games…", inside)
 			head := inside - 2*s(menuHeadPad) - c.TextSize(f.notice, "My teams").X - s(pad)

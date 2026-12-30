@@ -15,7 +15,7 @@ func openTestMenu(dpi int) (m *menu, picked *[]menuItem) {
 	m = &menu{open: true, lit: noItem, mouse: offScreen, dpi: dpi, size: sizeChoice{normalSize, len(sizes)}}
 	m.picked = func(item menuItem) { *picked = append(*picked, item) }
 	m.layout = layOutMenu(len(sizes), dpi)
-	m.question = layOutQuestion(m.layout.size, dpi)
+	m.question, m.why = layOutQuestion(m.layout.size, dpi), layOutWhy(m.layout.size, dpi)
 	m.at = image.Rectangle{Max: m.layout.size}.Add(image.Pt(300, 200))
 	return m, picked
 }

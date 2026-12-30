@@ -48,6 +48,9 @@ type menu struct {
 	asking   bool // whether to quit; see ask
 	question questionLayout
 
+	explaining bool // why to start with Windows; see explain
+	why        whyLayout
+
 	clicksFrom time.Time // clicks before this are ignored; see afterDoubleClick
 }
 
@@ -103,7 +106,7 @@ func (m *menu) setSize(size int) error {
 	}
 	m.fonts.delete()
 	m.size, m.dpi, m.layout = choice, dpi, layOutMenu(choice.shown, dpi)
-	m.question = layOutQuestion(m.layout.size, dpi)
+	m.question, m.why = layOutQuestion(m.layout.size, dpi), layOutWhy(m.layout.size, dpi)
 	m.at, _ = place(m.layout.size, m.icon, m.work, scale(screenGap, dpi))
 	m.fonts, m.shapes, m.star = fonts, shapes{}, art.Star(scale(starSize, dpi))
 	m.balls = make([]*image.NRGBA, choice.shown)
@@ -146,6 +149,9 @@ func (m *menu) itemUnder(mouse image.Point) menuItem {
 	m.held = image.Rectangle{}
 	if m.asking {
 		return m.question.itemAt(mouse.Sub(m.at.Min))
+	}
+	if m.explaining {
+		return m.why.itemAt(mouse.Sub(m.at.Min))
 	}
 	return m.layout.itemAt(mouse.Sub(m.at.Min))
 }
@@ -214,9 +220,12 @@ func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		}
 		switch key := int(wParam); key {
 		case win.VK_ESCAPE:
-			if m.asking {
+			switch {
+			case m.asking:
 				m.stopAsking()
-			} else {
+			case m.explaining:
+				m.stopExplaining()
+			default:
 				m.close()
 			}
 		case win.VK_RETURN, win.VK_SPACE:
@@ -226,6 +235,10 @@ func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		default:
 			if m.asking {
 				m.setLit(questionKey(m.lit, key))
+				return 0
+			}
+			if m.explaining {
+				m.setLit(whyKey(m.lit, key))
 				return 0
 			}
 			m.setLit(keyItem(m.lit, key, win.KeyDown(win.VK_SHIFT), m.size.shown))
@@ -242,6 +255,10 @@ func (m *menu) pick(item menuItem) {
 		m.ask()
 	case cancelItem:
 		m.stopAsking()
+	case whyItem:
+		m.explain()
+	case gotItItem:
+		m.stopExplaining()
 	default:
 		m.picked(item)
 	}
@@ -263,6 +280,21 @@ func (m *menu) stopAsking() {
 	_ = m.show()                      // if it fails, only the picture is old
 }
 
+// explain says why to start with Windows, on top of the menu. As with the question,
+// nothing else in the menu can be picked until it's closed, and a click there does
+// nothing.
+func (m *menu) explain() {
+	m.explaining, m.lit, m.held = true, gotItItem, image.Rectangle{}
+	_ = m.show() // if it fails, only the picture is old
+}
+
+// stopExplaining goes back to the menu as it was.
+func (m *menu) stopExplaining() {
+	m.explaining, m.lit = false, whyItem
+	m.clicksFrom = afterDoubleClick() // there are teams behind Got it
+	_ = m.show()                      // if it fails, only the picture is old
+}
+
 func (m *menu) draw(c win.Canvas) {
 	colors := darkPalette
 	if m.light {
@@ -272,6 +304,9 @@ func (m *menu) draw(c win.Canvas) {
 	p.menu(m.layout, m.teams, m.starts, m.size.now, m.balls, m.lit)
 	if m.asking {
 		p.question(m.layout.size, m.question, m.lit)
+	}
+	if m.explaining {
+		p.why(m.layout.size, m.why, m.lit)
 	}
 }
 
