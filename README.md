@@ -58,7 +58,7 @@ Settings
 
 ## Developers
 
-1. **REQUIREMENTS** [Go](https://go.dev/dl/)
+1. **REQUIREMENTS** [Golang](https://go.dev/dl/)
 2. **THEN** run this in PowerShell from the repo's root
 
    ```powershell
