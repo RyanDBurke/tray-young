@@ -43,7 +43,7 @@
 3. **DOUBLE-CLICK** `tray-young.exe` and follow the installation window
 
 > [!WARNING]
-> The app is not signed as of 12/31/26. I'm working on it.
+> If Windows warns you that the app isn't signed yet. Click `More info`, then `Run anyway`
 
 ## Uninstall
 
