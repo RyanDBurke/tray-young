@@ -13,6 +13,11 @@ import (
 //go:embed font/BarlowCondensed-SemiBold.ttf
 var fontFile []byte
 
+// FontLicense has to come with every copy of the font, so with every copy of the exe.
+//
+//go:embed font/OFL.txt
+var FontLicense []byte
+
 // Windows' name for it, and its weight.
 const (
 	fontName   = "Barlow Condensed SemiBold"

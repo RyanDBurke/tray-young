@@ -31,10 +31,17 @@ func TestColors(t *testing.T) {
 			{"the switch when it's on", p.text, p.fill, 3},
 			{"its knob when it's off", p.dim, p.fill, 3},
 			{"Clear teams, when there are none", p.dim, p.fill, 4.5},
+			{"the title when it worked", p.good, p.back, 4.5},
+			{"where to find the app", p.text, p.panel, 4.5},
+			{"the rest of that", p.dim, p.panel, 4.5},
+			{"the line around it", p.upcoming, p.back, 3},
 		} {
 			if got := contrast(tt.a, tt.b); got < tt.least {
 				t.Errorf("%s, %s: the contrast is %.2f, want %.1f", name, tt.what, got, tt.least)
 			}
+		}
+		if name == "light" && contrast(p.buttonLine, p.back) < 3 {
+			t.Errorf("light: the line around a button is %.2f", contrast(p.buttonLine, p.back))
 		}
 		// The star needs an outline where it's too close to what's behind it.
 		if edge := p.starLine; edge.A == 0 {

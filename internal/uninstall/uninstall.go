@@ -4,17 +4,17 @@ package uninstall
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"golang.org/x/sys/windows"
 
+	"github.com/RyanDBurke/tray-young/internal/install"
 	"github.com/RyanDBurke/tray-young/internal/settings"
 	"github.com/RyanDBurke/tray-young/internal/startup"
 	"github.com/RyanDBurke/tray-young/internal/tray"
-	"github.com/RyanDBurke/tray-young/internal/win"
 )
 
 const (
@@ -27,157 +27,114 @@ const (
 	patience = 5 * time.Second
 )
 
+const uninstallButton = "Uninstall"
+
 // Run asks whether to uninstall the app, and does it. exe is this program, and
 // appLock is the name of the mutex that the running app holds.
 func Run(exe, appLock string) {
 	_, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(ownLock))
-	if err == windows.ERROR_ALREADY_EXISTS {
+	if err == windows.ERROR_ALREADY_EXISTS || tray.ShowOpenWindow() {
 		return
 	}
-	// Must come before any window. If it fails, the text is only blurrier.
-	_ = win.SetPerMonitorDPIAware()
+	runtime.LockOSThread() // the window belongs to this thread
+	defer runtime.UnlockOSThread()
+	w := tray.NewWindow()
+	defer w.Close()
 
 	dir := filepath.Dir(exe)
 	var moved string
 	steps{
-		confirm: func() bool {
-			return show(question(exe), windows.MB_OKCANCEL|windows.MB_DEFBUTTON2|windows.MB_ICONWARNING)
-		},
+		ask:  w.Ask,
+		work: w.Work,
 		closeApp: func() (func(), error) {
-			return closeApp(appLock, askToClose, patience)
+			return tray.CloseRunning(appLock, patience)
 		},
 		moveExe: func() (err error) {
 			moved, err = moveAside(exe, os.TempDir(), filepath.Dir(dir))
 			return err
 		},
-		removeFiles: func() (hasOthers bool, err error) {
-			licenseErr := removeLicenses(dir, patience)
-			hasOthers, err = removeFolder(dir, patience)
-			return hasOthers, errors.Join(licenseErr, err)
+		removeFiles: func() error {
+			// Only there if an update was cut short.
+			os.Remove(exe + install.NewSuffix)
+			return errors.Join(removeLicenses(dir, patience), removeFolder(dir, patience))
 		},
-		clearRegistry: clearRegistry,
-		tell: func(text string, ok bool) {
-			icon := uint32(windows.MB_ICONINFORMATION)
-			if !ok {
-				icon = windows.MB_ICONERROR
-			}
-			show(text, windows.MB_OK|icon)
-		},
-	}.run(dir)
+		removeEntries: func() error { return removeEntries(exe) },
+	}.run()
 	if moved != "" {
 		// If it fails, an unused file stays in the temp folder.
 		_ = deleteAfterExit(moved)
 	}
 }
 
-// problem is an error that's shown to the user as it is, so it's in full sentences.
-type problem string
-
-func (p problem) Error() string { return string(p) }
-
 // steps are the parts of uninstalling, so that tests can replace them.
 type steps struct {
-	confirm       func() bool
+	ask           func(tray.Screen) string
+	work          func(func())
 	closeApp      func() (release func(), err error)
 	moveExe       func() error
-	removeFiles   func() (hasOthers bool, err error)
-	clearRegistry func() error
-	tell          func(text string, ok bool)
+	removeFiles   func() error
+	removeEntries func() error
 }
 
-// run does the steps in order. Until the exe has been moved, any problem stops it
-// with nothing removed, so the user can try again. After that it does all it can,
-// and says what's left. dir is the exe's folder.
-func (s steps) run(dir string) {
-	if !s.confirm() {
+// run asks, does the steps, and says how it went. Whatever fails can be tried again.
+// Once the exe is out of its place, the rest is removed as far as it can be.
+func (s steps) run() {
+	// Cancel is the main button, so that Enter doesn't uninstall.
+	question := tray.Screen{Title: "Uninstall Tray Young?", Danger: true, Buttons: []string{uninstallButton, tray.Cancel}}
+	if s.ask(question) != uninstallButton {
 		return
 	}
+	var release func()
+	for again := false; ; again = true {
+		var why string
+		s.work(func() { release, why = s.takeOut() })
+		if why == "" {
+			break
+		}
+		if again {
+			why += "\nStill stuck? Restart your PC and uninstall it again."
+		}
+		problem := tray.Screen{Title: "It couldn't be uninstalled", Note: why, Buttons: []string{tray.Cancel, tray.TryAgain}}
+		if s.ask(problem) != tray.TryAgain {
+			return
+		}
+	}
+	defer release()
+	for again := false; ; again = true {
+		var err error
+		s.work(func() { err = errors.Join(s.removeFiles(), s.removeEntries()) })
+		if err == nil {
+			break
+		}
+		note := "Tray Young is uninstalled, but Windows kept a few leftovers."
+		if again {
+			note += "\nStill stuck? You can ignore them. They don't do anything."
+		}
+		if s.ask(tray.Screen{Title: "Error", Note: note, Buttons: []string{tray.Close, tray.TryAgain}}) != tray.TryAgain {
+			return
+		}
+	}
+	release() // before the last screen, so that a new copy can be started while it's shown
+	s.ask(tray.Screen{Title: "Uninstalled", Buttons: []string{tray.GotIt}})
+}
+
+// takeOut closes the app and moves its exe away. If either fails, nothing is removed,
+// and why says so. Otherwise, no copy of the app can start until release is called.
+func (s steps) takeOut() (release func(), why string) {
 	// The app has to be closed first, or it could write its settings back.
 	release, err := s.closeApp()
 	if err != nil {
-		s.tell("Nothing was removed, because "+err.Error(), false)
-		return
+		return nil, "Tray Young didn't close."
 	}
-	if err := s.moveExe(); err != nil {
+	if s.moveExe() != nil {
 		release()
-		s.tell(fmt.Sprintf("Tray Young was closed, but nothing was removed, because its exe in this folder can't be moved:\n\n%s\n\n"+
-			"Windows says: %s.\n\nCheck that you can change files in that folder, then uninstall again.", dir, reason(err)), false)
-		return
+		return nil, "Tray Young is closed, but Windows didn't let it be removed."
 	}
-	hasOthers, err := s.removeFiles()
-	err = errors.Join(err, s.clearRegistry())
-	release() // before the message, so that a new copy can be opened while it's shown
-	if err != nil {
-		s.tell("Tray Young won't run anymore, but this couldn't be removed:\n\n"+err.Error(), false)
-		return
-	}
-	text := "Tray Young is uninstalled."
-	if hasOthers {
-		text += "\n\nIts folder has other files in it, so it was kept:\n" + dir
-	}
-	s.tell(text, true)
+	return release, ""
 }
 
-// question is what the user is asked first.
-func question(exe string) string {
-	return fmt.Sprintf(`Uninstall Tray Young?
-
-This closes the app and removes:
-
-•  %s and its license files
-•  your teams, the size and its other settings
-•  its entries in Startup and Installed apps
-
-It's in this folder, where other files are kept:
-%s`, filepath.Base(exe), filepath.Dir(exe))
-}
-
-// show shows a message box. It reports whether the user picked OK.
-func show(text string, style uint32) bool {
-	picked, _ := windows.MessageBox(0, windows.StringToUTF16Ptr(text), windows.StringToUTF16Ptr(appName),
-		style|windows.MB_SETFOREGROUND)
-	return picked == win.IDOK
-}
-
-// askToClose asks the running app to quit, if there is one.
-func askToClose() {
-	if hwnd := win.FindWindow(tray.WindowClass); hwnd != 0 {
-		win.PostMessage(hwnd, win.WM_CLOSE, 0, 0)
-	}
-}
-
-// closeApp calls ask until the app has let go of its mutex, lock, and takes it, so
-// that no copy can start until release is called.
-func closeApp(lock string, ask func(), wait time.Duration) (release func(), err error) {
-	for end := time.Now().Add(wait); ; time.Sleep(retryEvery) {
-		ask()
-		h, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(lock))
-		if err == nil {
-			return func() { windows.CloseHandle(h) }, nil
-		}
-		if h != 0 {
-			windows.CloseHandle(h) // it's the app's, and keeping it open would keep it taken
-		}
-		if time.Now().After(end) {
-			return nil, problem("Tray Young is still running.\n\nClose it in Task Manager, then uninstall again.")
-		}
-	}
-}
-
-// clearRegistry removes all that the app has in the registry.
-func clearRegistry() error {
-	var errs []error
-	for _, part := range []struct {
-		what   string
-		remove func() error
-	}{
-		{"Its entry in Startup apps", startup.Remove},
-		{`Its settings, in the registry under HKEY_CURRENT_USER\` + settings.Key, settings.Remove},
-		{"Its entry in Installed apps", removeEntry},
-	} {
-		if err := part.remove(); err != nil {
-			errs = append(errs, problem(fmt.Sprintf("%s: %s. Download Tray Young again, open it and uninstall it to retry.", part.what, reason(err))))
-		}
-	}
-	return errors.Join(errs...)
+// removeEntries removes all that the app has outside its folder. One failing doesn't
+// stop the others.
+func removeEntries(exe string) error {
+	return errors.Join(install.RemoveShortcut(exe), startup.Remove(), settings.Remove(), removeEntry())
 }

@@ -15,7 +15,7 @@ A Windows tray icon that shows the day's NBA scores and tip-off times.
 
 - Run `.\build.ps1`: format check, vet, staticcheck, tests and a build. It doesn't install or start anything.
 - Tests never call the live ESPN feed. They use saved responses.
-- For anything the user sees, run the built exe and look at it. Close only the copy you started.
+- For anything the user sees, run the built exe with `--run`, which doesn't install it, and look at it. Close only the copy you started.
 
 ## Issues and pull requests
 

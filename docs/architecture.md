@@ -6,7 +6,7 @@ Numbers like #5 are [GitHub issues](https://github.com/RyanDBurke/tray-young/iss
 
 ## Overview
 
-One Windows program, `tray-young.exe`, with no main window:
+One Windows program, `tray-young.exe`, with no main window, only a few screens for installing and uninstalling it:
 
 ```
 ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray ──▶ icon + popup
@@ -25,6 +25,7 @@ ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray 
 - **The icon is always the orange basketball** (#15). It used to be a gray outline when no game was on (#5), but one look is simpler and easier to recognize. A dot for live games would cover much of a 16-pixel icon, and resting the mouse on it already shows what's on.
 - **The app draws its own popup** (#6). Windows' hover text holds 127 characters, too few for a busy night. That text is still set, as a short summary for screen readers and as the fallback. It has a look of its own, a scoreboard of tiles (#15).
 - **The app draws its own menu** (#20). Windows' menus close after every pick, so choosing three teams took three trips, and they can't look like the popup. The cost is that screen readers can't read it, which was accepted.
+- **The exe is its own installer** (#47). Opened anywhere else, it copies itself to its folder. A separate installer would be a second program to build, or another tool to depend on, and the exe alone only put a small icon by the clock, so it was hard to tell that it had worked.
 - **The 30 teams and their colors are built in** (#8), in `games.Teams`. The menu needs them without a connection, and a test checks that each color can be read. ESPN's own colors change now and then.
 - **It's for Windows 11.** It has never been tried on Windows 10, and the README says so (#9).
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
@@ -41,10 +42,11 @@ tray-young/
 │   │                    the 30 teams and their colors (#8)
 │   ├── refresh/         when to fetch next; keeps the last good scores (#4)
 │   ├── art/             the basketball and star drawings, at any size
-│   ├── tray/            icon (#5), popup (#6, #15, #19), menu (#8, #20)
+│   ├── tray/            icon (#5), popup (#6, #15, #19), menu (#8, #20), screens (#47)
 │   │   └── font/        the popup's font and its license (#15)
 │   ├── settings/        what the user has chosen: their teams (#8), the size (#40)
 │   ├── startup/         starting with Windows (#27)
+│   ├── install/         opening the exe: installing, updating, or showing it's running (#47)
 │   ├── uninstall/       the entry in Installed apps, and removing the app (#38)
 │   └── win/             Windows API calls missing from x/sys/windows
 ├── tools/appicon/       developer tool: makes the exe's icon (#5)
@@ -117,7 +119,7 @@ The three days are fetched separately, one request at a time and today's first. 
 - **The icon is pinned outside the `^` overflow area once**, by setting `IsPromoted` where Windows records the icon (`HKCU\Control Panel\NotifyIconSettings`). That's undocumented, so if it stops working the icon just starts in the overflow. The pinned exe's path is kept in `HKCU\Software\TrayYoung`, so a user's later choice sticks, and an exe that has moved, which Windows takes for a new one, is pinned again.
 - **The first text is the app's name.** Windows gives screen readers an icon's first text and its current one together, as in "Tray Young 2 live, 1 final".
 - **Its text starts with today's games of the user's teams**: "LAL 88, PHX 91, Q3 4:44. 2 live, 1 final". Windows allows 127 characters, so teams are abbreviated, and games that don't fit are left out.
-- **One copy at a time**, by the mutex `Local\TrayYoung`. A second one exits without a word, unless it was started to uninstall the app (see Uninstalling).
+- **One copy at a time**, by the mutex `Local\TrayYoung`. A second one that's started as the app exits without a word. Opened by the user, it isn't the app but a screen, which says that it's running (see Installing).
 
 ## The popup
 
@@ -175,8 +177,9 @@ The user can make the popup and the menu smaller or bigger than Windows' scaling
 - **`Run`** has the command that Windows runs, which can be 260 characters. If the exe's path is longer, the app can't start with Windows, and the switch stays off.
 - **`Explorer\StartupApproved\Run`** has a mark for whether it's on. It's the one that Windows' own switches in Settings and Task Manager change. That's undocumented: the first byte is even for on and odd for off, and no mark means on. Firefox reads it the same way, and Electron writes it.
 - **That mark is the only on/off setting**, so the menu and Windows always match. Turning it off keeps the command, or the app would vanish from Windows' list and couldn't be turned on there. That list calls the app tray-young, after its file, and an open Settings page only shows a change made in the menu once it's opened again.
-- **Only a click on the switch changes the mark.** Starting the app adds the command the first time, noted as `StartupAdded` in `HKCU\Software\TrayYoung`, and later only corrects its path. If the command was removed some other way, it stays gone until the user turns the switch on.
-- **The last copy run is the one that starts with Windows**, which covers moves and updates. A test build in `dist\` counts too, so open the usual copy again after trying one.
+- **Only a click on the switch changes the mark.** Starting the app adds the command the first time, noted as `StartupAdded` in `HKCU\Software\TrayYoung`, and later only corrects it. If the command was removed some other way, it stays gone until the user turns the switch on.
+- **The command ends in `--startup`** (#47), which is how the app knows that the user didn't open it, so that no screen is shown. A command from before that is corrected when the app starts.
+- **Only the installed copy adds itself**, here and to Installed apps, so trying a build doesn't change either.
 
 ## Settings
 
@@ -187,15 +190,49 @@ The user can make the popup and the menu smaller or bigger than Windows' scaling
 - **If saving fails**, the choice lasts until the app quits.
 - Tests use a key of their own, never the user's.
 
+## Installing
+
+`internal/install` does it (#47), when the exe is opened without an argument. The app is installed for one user, in `%LOCALAPPDATA%\Programs\TrayYoung`, which needs no administrator.
+
+| Started how | What it does |
+|---|---|
+| By the user, from anywhere else | Asks to install, and for the user's teams. If an older version is installed, only asks whether to update |
+| By the user, and it's the installed copy, the same as it, or older | Starts the app if it isn't running, and says that it is |
+| `--startup`, by Windows and after installing | Is the app |
+| `--run` | Is the app, without installing it. It's for trying a build |
+| `--uninstall`, from Installed apps | Uninstalls (see Uninstalling) |
+
+- **Nothing is changed until the last question is answered.** Then the running app is closed, wherever it is, and its mutex is held until the new one is in place.
+- **The old exe is replaced in one step**, by renaming the new one over it, so it's still whole if anything fails. Then it's started again, and the user can try again.
+- **An older exe doesn't replace a newer one**, since it would be called an update. To go back, uninstall first. A build without a version always counts as an update.
+- **Only the exe's contents are copied**, so the installed one doesn't have Windows' mark for downloads, which would make it warn again.
+- **The licenses are built in**, since the user can open the exe by itself, such as from inside the zip. Go can't build in the repo's `LICENSE` from another folder, so `internal/install` has a copy, and a test checks that they're the same.
+- **The Start menu shortcut** is how the user opens the app again after quitting it. If it can't be made, the rest still counts.
+- **Skip leaves the teams as they are**, and the ones that are already saved start out picked.
+
+### The screens
+
+They're for installing and uninstalling, and in `internal/tray`, because they're drawn by the same `painter` as the popup and the menu. `screen.go` has what they say, the layout and the keys, `screendraw.go` draws them, and `screenwindow.go` is the window.
+
+- **It's one window that changes**, in the middle of the main display. It has a taskbar button, unlike the popup, and no title bar, so it can be dragged by anything that can't be picked.
+- **Only one can be open.** Opening another brings it to the front. An open one also keeps its exe in use, so an update would fail.
+- **The main button is on the right**, and is lit first. For uninstalling that's Cancel. Esc backs out, and on the teams it goes back a screen.
+- **They follow Windows' scaling, but not the user's size**, which is for the popup and the menu.
+- **In light mode, the other buttons have an outline**, since their fill is hard to see on white. Quit in the menu's box has it too.
+- **The window's title has all the text**, because screen readers can't read the picture.
+- **They're for people who aren't technical.** When something fails, they say it in plain words, with a button to try again. More advice, such as restarting the PC, only comes once that has failed too. Windows' own errors, paths and permissions aren't shown.
+- **If the window can't be made**, Windows' own message boxes ask the same, except for the teams.
+
 ## Uninstalling
 
-`internal/uninstall` does it (#38), from Windows' Installed apps. There's no installer, so the app adds itself to that list.
+`internal/uninstall` does it (#38), from Windows' Installed apps.
 
-- **The entry** is `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TrayYoung`, which needs no administrator. It's written at every start, so opening an exe that was moved or updated corrects it, and there's never a second one. Until it's opened, the entry has the old path. As with Start with Windows, the last copy run is the one that counts, so open the usual copy again after trying a build in `dist\`.
+- **The entry** is `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TrayYoung`, which needs no administrator. It's written at every start, but only by the installed copy (#47), so there's never a second one. An entry from before that can be for a copy in any folder, and still works.
 - **It has no `InstallLocation`**, since other programs may take that for a folder that's all the app's.
-- **Uninstall runs `tray-young.exe --uninstall`**, which asks in one of Windows' message boxes. Cancel is the default. A window in the app's own look would be much more code for something seen once.
-- **The app is closed first**, with `WM_CLOSE` to its hidden window, and its mutex is held until everything is removed. Otherwise it could write its settings back. If it doesn't close, or the exe can't be moved, nothing is removed and the user can try again. After that, one part failing doesn't stop the others, and the last message says what's left.
-- **Only the app's own files are deleted**: the exe, and `LICENSE.txt` and `OFL.txt` if their contents are ours, since the folder could be Downloads. After changing a license, add its new hash to `licenses`; a test fails until you do. The folder is only deleted if it's empty, and never if it's a drive or one of the user's own, such as Downloads.
+- **Uninstall runs `tray-young.exe --uninstall`**, which asks and says how it went on the same screens as installing (#47). Cancel is the default.
+- **The app is closed first**, with `WM_CLOSE` to its hidden window, and its mutex is held until everything is removed. Otherwise it could write its settings back. If it doesn't close, or the exe can't be moved, nothing is removed and the user can try again. After that, one part failing doesn't stop the others, and the user can try again to remove what's left.
+- **The Start menu shortcut is removed** if it opens this exe.
+- **Only the app's own files are deleted**: the exe, one left over from an update that was cut short, and `LICENSE.txt` and `OFL.txt` if their contents are ours, since the folder could be Downloads. After changing a license, add its new hash to `licenses`; a test fails until you do. The folder is only deleted if it's empty, which isn't mentioned to the user, since it's almost always the app's own, and never if it's a drive or one of the user's own, such as Downloads.
 - **The exe moves itself to the temp folder**, because Windows won't delete a running program but lets it be moved within its drive. If the temp folder is on another drive, it goes next to the app's folder. A hidden PowerShell deletes it once it has ended. If that fails, an unused file stays there. Having Windows delete it on closing (`FILE_FLAG_DELETE_ON_CLOSE`) was tried, and doesn't work for a running exe.
 - **Windows' own record of the tray icon stays**, as it does for any app.
 

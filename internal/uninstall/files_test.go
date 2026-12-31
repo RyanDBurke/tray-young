@@ -78,9 +78,8 @@ func TestRemoveFilesFromOwnFolder(t *testing.T) {
 	if err := removeLicenses(dir, 0); err != nil {
 		t.Fatal(err)
 	}
-	hasOthers, err := removeFolder(dir, 0)
-	if hasOthers || err != nil || exists(dir) {
-		t.Errorf("hasOthers %v, error %v, folder left: %v", hasOthers, err, exists(dir))
+	if err := removeFolder(dir, 0); err != nil || exists(dir) {
+		t.Errorf("error %v, folder left: %v", err, exists(dir))
 	}
 }
 
@@ -92,9 +91,8 @@ func TestRemoveFilesKeepsOthers(t *testing.T) {
 	if err := removeLicenses(dir, 0); err != nil {
 		t.Fatal(err)
 	}
-	hasOthers, err := removeFolder(dir, 0)
-	if !hasOthers || err != nil {
-		t.Errorf("hasOthers %v, error %v", hasOthers, err)
+	if err := removeFolder(dir, 0); err != nil {
+		t.Error(err)
 	}
 	if !exists(license) || !exists(other) {
 		t.Error("a file that isn't Tray Young's was deleted")
@@ -117,9 +115,8 @@ func TestFileInUse(t *testing.T) {
 	dir := appFolder(t)
 	license := filepath.Join(dir, "LICENSE.txt")
 	release := hold(t, license)
-	err := removeLicenses(dir, 0)
-	if err == nil || !strings.Contains(err.Error(), license+": another program is using it") {
-		t.Errorf("while it's in use: %v", err)
+	if err := removeLicenses(dir, 0); err == nil {
+		t.Error("no error while it's in use")
 	}
 	time.AfterFunc(300*time.Millisecond, release)
 	if err := removeLicenses(dir, 10*time.Second); err != nil || exists(license) {
@@ -134,9 +131,8 @@ func TestFolderInUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer hold(t, dir)()
-	hasOthers, err := removeFolder(dir, 0)
-	if hasOthers || err == nil || !strings.Contains(err.Error(), dir) {
-		t.Errorf("hasOthers %v, error %v", hasOthers, err)
+	if err := removeFolder(dir, 0); err == nil {
+		t.Error("no error for a folder in use")
 	}
 }
 

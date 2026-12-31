@@ -2,42 +2,77 @@
 // icon.
 //
 // It's built as a GUI program (-ldflags -H=windowsgui), so it never opens a
-// console window. Only one copy runs at a time. With --uninstall, it uninstalls
-// itself instead, which is what Windows' Installed apps runs.
+// console window. Only one copy runs at a time.
+//
+// It's also its own installer. Opened by the user, it installs or updates the app, or
+// shows that it's running. Windows starts the installed copy with an argument; see
+// actionFor.
 package main
 
 import (
 	"context"
 	"fmt"
 	"os"
-	"runtime/debug"
 
 	"golang.org/x/sys/windows"
 
 	"github.com/RyanDBurke/tray-young/internal/espn"
+	"github.com/RyanDBurke/tray-young/internal/install"
 	"github.com/RyanDBurke/tray-young/internal/refresh"
 	"github.com/RyanDBurke/tray-young/internal/startup"
 	"github.com/RyanDBurke/tray-young/internal/tray"
 	"github.com/RyanDBurke/tray-young/internal/uninstall"
 )
 
-// lock is the name of the mutex that the running copy holds.
-const lock = `Local\TrayYoung`
+const (
+	// lock is the name of the mutex that the running copy holds.
+	lock = `Local\TrayYoung`
+
+	// runFlag starts this copy without installing it, for trying a build.
+	runFlag = "--run"
+)
+
+// action is what the program does.
+type action int
+
+const (
+	openApp action = iota // install it, or show that it's running
+	runApp                // be the app
+	uninstallApp
+)
+
+// actionFor returns what to do for the program's arguments.
+func actionFor(args []string) action {
+	if len(args) == 1 {
+		switch args[0] {
+		case startup.Flag, runFlag:
+			return runApp
+		case uninstall.Flag:
+			return uninstallApp
+		}
+	}
+	return openApp
+}
 
 func main() {
-	if len(os.Args) == 2 && os.Args[1] == uninstall.Flag {
-		if exe, err := os.Executable(); err == nil {
+	exe, err := os.Executable()
+	if err == nil {
+		switch actionFor(os.Args[1:]) {
+		case openApp:
+			install.Open(exe, lock)
+			return
+		case uninstallApp:
 			uninstall.Run(exe, lock)
+			return
 		}
-		return
-	}
-	// Windows closes the mutex when the program ends, however it ends.
-	_, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(lock))
-	if err == windows.ERROR_ALREADY_EXISTS {
-		return // another copy is running
+		// Windows closes the mutex when the program ends, however it ends.
+		_, err = windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(lock))
+		if err == windows.ERROR_ALREADY_EXISTS {
+			return // another copy is running
+		}
 	}
 	if err == nil {
-		err = run()
+		err = run(exe)
 	}
 	if err != nil {
 		// A GUI program has no console to print to.
@@ -47,25 +82,16 @@ func main() {
 	}
 }
 
-func run() error {
+func run(exe string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if exe, err := os.Executable(); err == nil {
+	// A build that's only being tried mustn't take the installed copy's place.
+	if install.IsInstalled(exe) {
 		// If one fails, the app still works. The menu's switch shows off, or the
 		// app isn't in Installed apps.
 		_ = startup.Register(exe)
-		_ = uninstall.Register(exe, version())
+		_ = uninstall.Register(exe, install.Version(exe))
 	}
 	scores := refresh.New(espn.NewClient())
 	return tray.Run(func(publish func(refresh.Scores)) { scores.Run(ctx, publish) })
-}
-
-// version is the release's tag, such as "v0.1.0", which Go puts in the exe. For
-// other builds it's a longer one with the commit, or empty.
-func version() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok || info.Main.Version == "(devel)" {
-		return ""
-	}
-	return info.Main.Version
 }

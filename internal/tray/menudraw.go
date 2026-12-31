@@ -234,8 +234,7 @@ func (p painter) why(menu image.Point, w whyLayout, lit menuItem) {
 	for i, note := range whyNotes {
 		p.write(p.fonts.small, w.notes[i], 1, note, p.dim)
 	}
-	p.box(w.gotIt, pickerRadius, p.text)
-	p.menuButton("Got it", w.gotIt, p.back, lit == gotItItem)
+	p.mainButton("Got it", w.gotIt, lit == gotItItem)
 }
 
 // question dims a menu of some size and asks whether to quit on top of it. lit is the
@@ -244,10 +243,23 @@ func (p painter) question(menu image.Point, q questionLayout, lit menuItem) {
 	p.boxOnTop(menu, q.box)
 	p.write(p.fonts.notice, q.title, 1, quitTitle, p.text)
 	p.write(p.fonts.small, q.note, 1, quitNote, p.dim)
-	p.box(q.confirm, pickerRadius, p.fill)
-	p.menuButton("Quit", q.confirm, p.quit, lit == confirmItem)
-	p.box(q.cancel, pickerRadius, p.text)
-	p.menuButton("Cancel", q.cancel, p.back, lit == cancelItem)
+	p.sideButton("Quit", q.confirm, p.quit, lit == confirmItem)
+	p.mainButton("Cancel", q.cancel, lit == cancelItem)
+}
+
+// mainButton draws the button that most people want.
+func (p painter) mainButton(text string, box image.Rectangle, lit bool) {
+	p.box(box, pickerRadius, p.text)
+	p.menuButton(text, box, p.back, lit)
+}
+
+// sideButton draws the button next to that one.
+func (p painter) sideButton(text string, box image.Rectangle, col color.NRGBA, lit bool) {
+	p.box(box, pickerRadius, p.fill)
+	if p.buttonLine.A > 0 {
+		p.outline(box, pickerRadius, tileLine, p.buttonLine)
+	}
+	p.menuButton(text, box, col, lit)
 }
 
 // menuButton writes a button's text, with a line around it if it's lit.

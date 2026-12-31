@@ -45,18 +45,20 @@ You need Windows 11. It hasn't been tried on Windows 10.
 1. Get the zip for your PC from the [latest release](https://github.com/RyanDBurke/tray-young/releases/latest). Settings > System > About shows your **System type**:
    - **x64-based processor** (most PCs): `tray-young-x64.zip`
    - **ARM-based processor** (such as Snapdragon): `tray-young-arm64.zip`
-2. Extract it to a folder where it can stay, such as `%LOCALAPPDATA%\Programs\TrayYoung`.
-3. Open `tray-young.exe`. There's no window, only the basketball by the clock.
+2. Right-click the zip and choose **Extract All**, then open `tray-young.exe` in the new folder.
+3. Choose **Install**, and pick your favorite teams if you like.
+
+It installs for your account only, so it doesn't need an administrator. It's in the Start menu too, and you can delete the zip and the folder.
 
 **If Windows warns you:** the app isn't signed, so Windows may say it protected your PC. Click **More info**, then **Run anyway**. Smart App Control, if it's on, may block the app without offering that. Each release has a `SHA256SUMS.txt` to check your download against.
 
 **If you can't see the icon:** click the **^** arrow by the clock, and drag the basketball onto the taskbar.
 
-**To update:** click the gear, then **Quit app** and **Quit**, and replace the files with the new ones.
+**To update:** do the same with the new zip, and choose **Update**. Your teams and settings are kept. If you had version 0.1.0 in a folder of your own, you can delete that folder afterwards.
 
 ## Uninstall
 
-Open **Settings > Apps > Installed apps**, find **Tray Young**, and choose **Uninstall**. It shows what will be removed and asks first. Then it closes the app and removes it, with its settings. Other files in its folder are kept.
+Open **Settings > Apps > Installed apps**, find **Tray Young**, and choose **Uninstall**. It asks first. Then it closes the app and removes it, with its settings.
 
 Don't just delete the folder, or Tray Young stays in that list with an Uninstall button that doesn't work.
 
