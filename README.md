@@ -5,9 +5,11 @@
 <h1 align="center">Tray Young</h1>
 
 <p align="center">
+  <img src="https://img.shields.io/github/downloads-pre/RyanDBurke/tray-young/total">
+  <a href="https://github.com/RyanDBurke/tray-young/releases"><img src="https://img.shields.io/github/v/release/RyanDBurke/tray-young?include_prereleases" alt="Latest release"></a>
+  <br>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/RyanDBurke/tray-young" alt="License: MIT"></a>
   <a href="https://github.com/RyanDBurke/tray-young/actions/workflows/ci.yml"><img src="https://github.com/RyanDBurke/tray-young/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/RyanDBurke/tray-young/releases"><img src="https://img.shields.io/github/v/release/RyanDBurke/tray-young?include_prereleases" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2011%20(x64%20%7C%20ARM64)-0078D6" alt="Platform: Windows 11 (x64 | ARM64)">
 </p>
 
