@@ -13,10 +13,10 @@
   <img src="https://img.shields.io/badge/platform-Windows%2011%20(x64%20%7C%20ARM64)-0078D6" alt="Platform: Windows 11 (x64 | ARM64)">
 </p>
 
-<h3 align="center">NBA scores and tip-off times, right from your Windows tray.</h3>
+<h3 align="center">Live NBA scores and tip-off times, right from your Windows tray.</h3>
 
 <p align="center">
-  <img src="docs/showcase.gif" width="800" alt="A right-click on the basketball in the Windows tray opens a menu of all 30 teams, where the Dallas Mavericks are picked and get a star. Then the popup shows today's games, with the Mavericks' live game on top. A click on Yesterday shows the final scores, and one on Tomorrow shows the tip-off times. It ends with the basketball, the name Tray Young and the tagline.">
+  <img src="docs/showcase.gif" width="800" alt="A right-click on the basketball in the Windows tray opens a menu of all 30 teams, where the Dallas Mavericks and the Denver Nuggets are picked and get a star. Then the popup shows today's games, with those two teams' live games on top. A click on Yesterday shows the final scores, and one on Tomorrow shows the tip-off times. It ends with the basketball, the name Tray Young and the tagline.">
 </p>
 
 ## Table of contents
@@ -24,61 +24,66 @@
 - [What it does](#what-it-does)
 - [Download](#download)
 - [Uninstall](#uninstall)
-- [Build it](#build-it)
+- [Developers](#developers)
 - [License](#license)
 
 ---
 
 ## What it does
 
-- **Hover** over the basketball to see today's games, with scores or tip-off times in your time zone. Yesterday's and tomorrow's are a click away.
-- **Click the gear** to pick up to three teams. Their games come first, with a star.
-- **Make it bigger or smaller** with the gear too. Under Size, each basketball is a size.
-- **It tells you when there's an update.** The gear gets an orange dot. Once a day the app asks GitHub for the latest version, and sends nothing about you.
-- **It starts with Windows.** You can turn that off with the gear, or in Windows under Settings > Apps > Startup, where it's called tray-young.
+### HOVER
 
-Scores come from an unofficial ESPN feed that could change at any time, and can be about a minute old.
+over the basketball <img src="internal/art/ball.png" width="20" alt="(the app's icon)"> to see live scores and tip-off times
+
+### FAVORITE
+
+your top teams
 
 ## Download
 
-You need Windows 11. It hasn't been tried on Windows 10.
+[![Latest release](https://img.shields.io/github/v/release/RyanDBurke/tray-young?label=latest%20release)](https://github.com/RyanDBurke/tray-young/releases/latest)
 
-1. Get the zip for your PC from the [latest release](https://github.com/RyanDBurke/tray-young/releases/latest). Settings > System > About shows your **System type**:
-   - **x64-based processor** (most PCs): `tray-young-x64.zip`
-   - **ARM-based processor** (such as Snapdragon): `tray-young-arm64.zip`
-2. Right-click the zip and choose **Extract All**, then open `tray-young.exe` in the new folder.
-3. Choose **Install**, and pick your favorite teams if you like.
+### DOWNLOAD
 
-It installs for your account only, so it doesn't need an administrator. It's in the Start menu too, and you can delete the zip and the folder.
+the `tray-young-x64.zip` or `tray-young-arm64.zip`
 
-**If Windows warns you:** the app isn't signed, so Windows may say it protected your PC. Click **More info**, then **Run anyway**. Smart App Control, if it's on, may block the app without offering that. Each release has a `SHA256SUMS.txt` to check your download against.
+### EXTRACT
 
-**If you can't see the icon:** click the **^** arrow by the clock, and drag the basketball onto the taskbar.
+the zipped folder
 
-**To update:** when the gear has an orange dot, click it, then **Update available**, and choose **Update**. Your teams and settings are kept. You can also get the new zip and open it as above.
+### DOUBLE-CLICK
 
-**If you have version 0.1.0,** it can't tell you about updates, so get the new zip. You can delete the folder you had it in afterwards.
+`tray-young.exe` and follow the installation window
+
+> [!WARNING]
+> The app is not signed as of 12/31/26. I'm working on it.
 
 ## Uninstall
 
-Open **Settings > Apps > Installed apps**, find **Tray Young**, and choose **Uninstall**. It asks first. Then it closes the app and removes it, with its settings.
+### OPEN
 
-Don't just delete the folder, or Tray Young stays in that list with an Uninstall button that doesn't work.
+Settings<br>&emsp;→ Apps<br>&emsp;&emsp;→ Installed apps<br>&emsp;&emsp;&emsp;→ Find `Tray Young` and uninstall
 
-**If it isn't in the list,** open the app once. Version 0.1.0 never adds itself, so [update it](#download) first.
+## Developers
 
-## Build it
+### REQUIREMENTS
 
-With [Go](https://go.dev/dl/) installed, run this in PowerShell from the repo's root:
+[Go](https://go.dev/dl/)
+
+### THEN
+
+run this in PowerShell from the repo's root
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-It checks and tests the code, then builds `dist\x64\tray-young.exe` and `dist\arm64\tray-young.exe`. The design and conventions are in [`docs/architecture.md`](docs/architecture.md).
+### DESIGN
+
+conventions are in [`docs/architecture.md`](docs/architecture.md)
 
 ## License
 
-[MIT](LICENSE). The popup's font is [Barlow Condensed](https://github.com/jpt/barlow), under the [SIL Open Font License](internal/tray/font/OFL.txt).
+[MIT](LICENSE)
 
-Tray Young is an unofficial fan project. It isn't affiliated with or endorsed by the NBA, its teams or its players, or by ESPN.
+The popup's font is [Barlow Condensed](https://github.com/jpt/barlow), under the [SIL Open Font License](internal/tray/font/OFL.txt). Tray Young is an unofficial fan project. It isn't affiliated with or endorsed by the NBA, its teams or its players, or by ESPN.

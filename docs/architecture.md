@@ -29,7 +29,7 @@ GitHub releases ──▶ update ──▶ tray ──▶ the menu's update butt
 - **The app draws its own menu** (#20). Windows' menus close after every pick, so choosing three teams took three trips, and they can't look like the popup. The cost is that screen readers can't read it, which was accepted.
 - **The exe is its own installer** (#47). Opened anywhere else, it copies itself to its folder. A separate installer would be a second program to build, or another tool to depend on, and the exe alone only put a small icon by the clock, so it was hard to tell that it had worked.
 - **The 30 teams and their colors are built in** (#8), in `games.Teams`. The menu needs them without a connection, and a test checks that each color can be read. ESPN's own colors change now and then.
-- **It's for Windows 11.** It has never been tried on Windows 10, and the README says so (#9).
+- **It's for Windows 11.** It has never been tried on Windows 10, and the README's badge only names Windows 11 (#9).
 - **Every build and release covers x64 and ARM64.** Go builds both from any PC. ARM64 is tested by hand on an ARM64 PC, since CI's tests run on x64.
 - **No NBA or team logos**, and no player's name or picture. The name is a pun, and the README says the app is unofficial.
 
