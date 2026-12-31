@@ -58,14 +58,15 @@ Settings
 
 ## Developers
 
-- **REQUIREMENTS** [Go](https://go.dev/dl/)
-- **THEN** run this in PowerShell from the repo's root
+1. **REQUIREMENTS** [Go](https://go.dev/dl/)
+2. **THEN** run this in PowerShell from the repo's root
 
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\build.ps1
-  ```
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\build.ps1
+   ```
 
-- **DESIGN** conventions are in [`docs/architecture.md`](docs/architecture.md)
+> [!NOTE]
+> Design conventions are in [`docs/architecture.md`](docs/architecture.md)
 
 ## License
 
