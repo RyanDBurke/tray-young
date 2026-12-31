@@ -54,16 +54,11 @@ You need Windows 11. It hasn't been tried on Windows 10.
 
 ## Uninstall
 
-1. Click the gear, then **Quit app** and **Quit**.
-2. Delete the folder you extracted it to.
-3. Run this in PowerShell to remove its settings, and its entry in the apps that start with Windows:
+Open **Settings > Apps > Installed apps**, find **Tray Young**, and choose **Uninstall**. It shows what will be removed and asks first. Then it closes the app and removes it, with its settings. Other files in its folder are kept.
 
-```powershell
-$windows = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
-Remove-ItemProperty "$windows\Run" 'Tray Young' -ErrorAction Ignore
-Remove-ItemProperty "$windows\Explorer\StartupApproved\Run" 'Tray Young' -ErrorAction Ignore
-Remove-Item 'HKCU:\Software\TrayYoung' -Recurse -ErrorAction Ignore
-```
+Don't just delete the folder, or Tray Young stays in that list with an Uninstall button that doesn't work.
+
+**If it isn't in the list,** open the app once. Version 0.1.0 never adds itself, so [update it](#download) first.
 
 ## Build it
 

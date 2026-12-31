@@ -67,3 +67,12 @@ func SetSize(percent int) error {
 	defer k.Close()
 	return k.SetDWordValue(sizeValue, uint32(percent))
 }
+
+// Remove deletes everything the app remembers, including what other packages keep in
+// Key. It's for uninstalling.
+func Remove() error {
+	if err := registry.DeleteKey(registry.CURRENT_USER, key); err != nil && err != registry.ErrNotExist {
+		return err
+	}
+	return nil
+}

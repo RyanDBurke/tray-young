@@ -18,6 +18,10 @@ import (
 	"github.com/RyanDBurke/tray-young/internal/win"
 )
 
+// WindowClass is the class of the app's hidden window. Closing that window quits
+// the app, which is how the uninstaller does it.
+const WindowClass = "TrayYoungWindow"
+
 const (
 	appName = "Tray Young"
 
@@ -111,7 +115,7 @@ func (t *tray) createWindow() error {
 	if err := windows.GetModuleHandleEx(0, nil, &instance); err != nil {
 		return err
 	}
-	class := windows.StringToUTF16Ptr("TrayYoungWindow")
+	class := windows.StringToUTF16Ptr(WindowClass)
 	if err := win.RegisterClassEx(&win.WNDCLASSEXW{
 		WndProc:   windows.NewCallback(t.wndProc),
 		Instance:  instance,

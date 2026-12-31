@@ -11,6 +11,7 @@ var (
 	procDefWindowProcW         = user32.NewProc("DefWindowProcW")
 	procDestroyWindow          = user32.NewProc("DestroyWindow")
 	procDispatchMessageW       = user32.NewProc("DispatchMessageW")
+	procFindWindowW            = user32.NewProc("FindWindowW")
 	procGetMessageW            = user32.NewProc("GetMessageW")
 	procKillTimer              = user32.NewProc("KillTimer")
 	procPostMessageW           = user32.NewProc("PostMessageW")
@@ -51,6 +52,9 @@ const (
 
 // WA_INACTIVE is the low half of WM_ACTIVATE's wParam when the focus was lost.
 const WA_INACTIVE = 0
+
+// IDOK is what a message box returns for its OK button.
+const IDOK = 1
 
 // POINT is a screen position in pixels.
 type POINT struct {
@@ -103,6 +107,13 @@ func CreateHiddenWindow(className, title *uint16, instance windows.Handle) (wind
 		return 0, callErr("CreateWindowExW", err)
 	}
 	return windows.HWND(r), nil
+}
+
+// FindWindow returns a top-level window with the given class, of any program, or
+// 0 if there's none.
+func FindWindow(className string) windows.HWND {
+	r, _, _ := procFindWindowW.Call(uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(className))), 0)
+	return windows.HWND(r)
 }
 
 // DefWindowProc gives a message Windows' default handling.

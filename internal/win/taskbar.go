@@ -1,14 +1,8 @@
 package win
 
-import (
-	"unsafe"
-
-	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
-)
+import "golang.org/x/sys/windows/registry"
 
 var (
-	procFindWindowW                   = user32.NewProc("FindWindowW")
 	procGetDpiForSystem               = user32.NewProc("GetDpiForSystem")
 	procGetDpiForWindow               = user32.NewProc("GetDpiForWindow")
 	procGetSystemMetricsForDpi        = user32.NewProc("GetSystemMetricsForDpi")
@@ -36,8 +30,7 @@ func SetPerMonitorDPIAware() error {
 // TaskbarDPI returns the taskbar's scaling: 96 at 100%, 144 at 150%. It can
 // differ from screen to screen, and change while the program runs.
 func TaskbarDPI() int {
-	taskbar, _, _ := procFindWindowW.Call(uintptr(unsafe.Pointer(windows.StringToUTF16Ptr("Shell_TrayWnd"))), 0)
-	dpi, _, _ := procGetDpiForWindow.Call(taskbar)
+	dpi, _, _ := procGetDpiForWindow.Call(uintptr(FindWindow("Shell_TrayWnd")))
 	if dpi == 0 { // there's no taskbar, as while Explorer restarts
 		dpi, _, _ = procGetDpiForSystem.Call()
 	}
