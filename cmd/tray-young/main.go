@@ -22,6 +22,7 @@ import (
 	"github.com/RyanDBurke/tray-young/internal/startup"
 	"github.com/RyanDBurke/tray-young/internal/tray"
 	"github.com/RyanDBurke/tray-young/internal/uninstall"
+	"github.com/RyanDBurke/tray-young/internal/update"
 )
 
 const (
@@ -93,5 +94,24 @@ func run(exe string) error {
 		_ = uninstall.Register(exe, install.Version(exe))
 	}
 	scores := refresh.New(espn.NewClient())
-	return tray.Run(func(publish func(refresh.Scores)) { scores.Run(ctx, publish) })
+	return tray.Run(func(publish func(refresh.Scores)) { scores.Run(ctx, publish) }, updates(ctx, exe))
+}
+
+// updates is how the tray gets newer versions. Only the installed copy looks for them.
+func updates(ctx context.Context, exe string) tray.Updates {
+	if !install.IsInstalled(exe) {
+		return tray.Updates{}
+	}
+	version := install.Version(exe)
+	watcher := update.New(func(other string) bool { return install.IsOlder(version, other) })
+	return tray.Updates{
+		Watch: func(publish func(bool)) { watcher.Run(ctx, publish) },
+		Open: func() error {
+			newer, err := watcher.Download(ctx)
+			if err != nil {
+				return err
+			}
+			return install.Launch(newer) // it asks whether to update
+		},
+	}
 }

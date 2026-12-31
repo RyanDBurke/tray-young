@@ -109,11 +109,11 @@ func TestDays(t *testing.T) {
 			if day, ok := l.dayAt(middle); !ok || day != whichDay(i) {
 				t.Errorf("on top %v: clicking %s gives %v, %v", onTop, dayNames[i], day, ok)
 			}
-			if !box.In(l.picker) || box.Dy() != 28 {
+			if !box.In(l.picker) || box.Dy() != 32 {
 				t.Errorf("on top %v: %s is at %v, in %v", onTop, dayNames[i], box, l.picker)
 			}
 		}
-		if !l.gear.In(l.picker) || l.gear.Size() != image.Pt(28, 28) || l.gear.Min.X != l.days[tomorrow].Max.X+daysPad {
+		if !l.gear.In(l.picker) || l.gear.Size() != image.Pt(32, 32) || l.gear.Min.X != l.days[tomorrow].Max.X+buttonsGap {
 			t.Errorf("on top %v: the gear is at %v, in %v", onTop, l.gear, l.picker)
 		}
 		if (l.picker.Max.Y <= l.tiles[0].Min.Y) != onTop {

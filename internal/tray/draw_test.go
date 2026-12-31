@@ -35,6 +35,8 @@ func TestColors(t *testing.T) {
 			{"where to find the app", p.text, p.panel, 4.5},
 			{"the rest of that", p.dim, p.panel, 4.5},
 			{"the line around it", p.upcoming, p.back, 3},
+			{"the dot for an update", p.dot, p.fill, 3},
+			{"Downloading", p.dim, p.fill, 4.5},
 		} {
 			if got := contrast(tt.a, tt.b); got < tt.least {
 				t.Errorf("%s, %s: the contrast is %.2f, want %.1f", name, tt.what, got, tt.least)
@@ -105,27 +107,34 @@ func TestTextFits(t *testing.T) {
 			for _, text := range []string{"Halftime", "End 2OT", "Q3 12:00", "2OT 4:44", "10:30 PM", "Final/2OT", "Postponed", "Canceled", games.LeaguePass, "Prime Video", "ABC/ESPN"} {
 				fits(f.small, text, room)
 			}
-			days, buttons := layOut(view{}, false, dpi).days, layOutMenu(len(sizes), dpi).items
+			days, buttons := layOut(view{}, false, dpi).days, layOutMenu(len(sizes), true, dpi).items
 			for day, name := range dayNames {
-				fits(f.day, name, days[day].Dx()-2*s(daysPad))
+				fits(f.day, name, days[day].Dx()-2*s(buttonInset))
 			}
 			for item, name := range map[menuItem]string{clearItem: "Clear teams", gamesItem: "See games", quitItem: "Quit app"} {
-				fits(f.day, name, buttons[item].Dx()-2*s(daysPad))
+				fits(f.day, name, buttons[item].Dx()-2*s(buttonInset))
 			}
-			question := layOutQuestion(layOutMenu(len(sizes), dpi).size, dpi)
+			for updating, text := range updateTexts {
+				room := buttons[updateItem].Dx() - 2*s(rowPad)
+				if !updating.busy() {
+					room -= s(dotSize) + s(dotGap)
+				}
+				fits(f.day, text, room)
+			}
+			question := layOutQuestion(layOutMenu(len(sizes), false, dpi).size, dpi)
 			fits(f.notice, quitTitle, question.title.Dx())
 			fits(f.small, quitNote, question.note.Dx())
-			fits(f.day, "Quit", question.confirm.Dx()-2*s(daysPad))
-			fits(f.day, "Cancel", question.cancel.Dx()-2*s(daysPad))
+			fits(f.day, "Quit", question.confirm.Dx()-2*s(buttonInset))
+			fits(f.day, "Cancel", question.cancel.Dx()-2*s(buttonInset))
 			sizeText := s(sizesTextWidth) - s(rowPad) - s(sizesPad)
 			fits(f.day, "200%", sizeText-c.TextSize(f.day, "Size").X-s(menuHeadPad))
 			inside := s(popupWidth) - 2*s(pad)
-			why := layOutWhy(layOutMenu(len(sizes), dpi).size, dpi)
+			why := layOutWhy(layOutMenu(len(sizes), false, dpi).size, dpi)
 			fits(f.notice, whyTitle, why.title.Dx())
 			for i, note := range whyNotes {
 				fits(f.small, note, why.notes[i].Dx())
 			}
-			fits(f.day, "Got it", why.gotIt.Dx()-2*s(daysPad))
+			fits(f.day, "Got it", why.gotIt.Dx()-2*s(buttonInset))
 			// All of why? can be clicked, and it's clear of the switch.
 			row := buttons[startItem]
 			_, text := painter{Canvas: c, fonts: f, dpi: dpi}.startSubtext(row)
@@ -138,7 +147,7 @@ func TestTextFits(t *testing.T) {
 			}
 			fits(f.small, "Schedule from 10:30 PM. 15 games couldn't be read", inside-2*s(messagePad))
 			fits(f.notice, "Getting yesterday's games…", inside)
-			head := inside - 2*s(menuHeadPad) - c.TextSize(f.notice, "My teams").X - s(pad)
+			head := inside - 2*s(menuHeadPad) - c.TextSize(f.notice, menuTitle).X - s(pad)
 			for _, team := range games.Teams {
 				fits(f.day, team.Name, head)
 			}

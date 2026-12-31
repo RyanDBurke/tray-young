@@ -44,6 +44,7 @@ func TestPickItem(t *testing.T) {
 		{"why?", []string{"OKC"}, whyItem, []string{"OKC"}, false},
 		{"a size", []string{"OKC"}, sizeItem, []string{"OKC"}, false},
 		{"See games", []string{"OKC"}, gamesItem, []string{"OKC"}, false},
+		{"the update", []string{"OKC"}, updateItem, []string{"OKC"}, false},
 		{"Quit app", []string{"OKC"}, quitItem, []string{"OKC"}, false},
 		{"nothing", []string{"OKC"}, noItem, []string{"OKC"}, false},
 	}
@@ -69,7 +70,7 @@ func TestRealTeams(t *testing.T) {
 
 func TestSwitchParts(t *testing.T) {
 	for _, dpi := range everyDPI() {
-		row := layOutMenu(len(sizes), dpi).items[startItem]
+		row := layOutMenu(len(sizes), false, dpi).items[startItem]
 		track, off := switchParts(row, false, dpi)
 		same, on := switchParts(row, true, dpi)
 		if track != same || !track.In(row) {
@@ -85,54 +86,67 @@ func TestSwitchParts(t *testing.T) {
 }
 
 func TestLayOutMenu(t *testing.T) {
-	if got, want := layOutMenu(len(sizes), 96).size, image.Pt(372, 390); got != want {
-		t.Errorf("the size is %v, want %v", got, want)
+	for update, want := range map[bool]image.Point{false: {X: 372, Y: 390}, true: {X: 372, Y: 430}} {
+		if got := layOutMenu(len(sizes), update, 96).size; got != want {
+			t.Errorf("the size is %v, want %v", got, want)
+		}
+		for _, dpi := range everyDPI() {
+			testLayOutMenu(t, update, dpi)
+		}
 	}
-	for _, dpi := range everyDPI() {
-		l := layOutMenu(len(sizes), dpi)
-		inside := image.Rectangle{Max: l.size}.Inset(scale(pad, dpi))
-		for i, box := range l.items {
-			if box.Empty() || !box.In(inside) || box.Overlaps(l.head) {
-				t.Errorf("%d DPI: item %d is at %v, in %v", dpi, i, box, inside)
+}
+
+func testLayOutMenu(t *testing.T, update bool, dpi int) {
+	t.Helper()
+	l := layOutMenu(len(sizes), update, dpi)
+	inside := image.Rectangle{Max: l.size}.Inset(scale(pad, dpi))
+	for i, box := range l.items {
+		if menuItem(i) == updateItem && !update {
+			if !box.Empty() {
+				t.Errorf("%d DPI: there's an update button at %v", dpi, box)
 			}
-			for j, other := range l.items[:i] {
-				if menuItem(i) == whyItem && menuItem(j) == startItem {
-					continue // it's in that row; see TestWhyInItsRow
-				}
-				if box.Overlaps(other) {
-					t.Errorf("%d DPI: items %d and %d overlap", dpi, j, i)
-				}
+			continue
+		}
+		if box.Empty() || !box.In(inside) || box.Overlaps(l.head) {
+			t.Errorf("%d DPI: item %d is at %v, in %v", dpi, i, box, inside)
+		}
+		for j, other := range l.items[:i] {
+			if menuItem(i) == whyItem && menuItem(j) == startItem {
+				continue // it's in that row; see TestWhyInItsRow
 			}
-			for _, at := range []image.Point{box.Min, box.Max.Sub(image.Pt(1, 1)), box.Min.Add(box.Max).Div(2)} {
-				if menuItem(i) == startItem && at.In(l.items[whyItem]) {
-					continue
-				}
-				if got := l.itemAt(at); got != menuItem(i) {
-					t.Errorf("%d DPI: %v is on item %d, want %d", dpi, at, got, i)
-				}
+			if box.Overlaps(other) {
+				t.Errorf("%d DPI: items %d and %d overlap", dpi, j, i)
 			}
 		}
-		for i := range sizes {
-			box, ball := l.items[sizeItem+menuItem(i)], ballSize(i, dpi)
-			if !box.In(l.sizes) {
-				t.Errorf("%d DPI: size %d isn't in the row with the sizes", dpi, i)
+		for _, at := range []image.Point{box.Min, box.Max.Sub(image.Pt(1, 1)), box.Min.Add(box.Max).Div(2)} {
+			if menuItem(i) == startItem && at.In(l.items[whyItem]) {
+				continue
 			}
-			if ball >= box.Dx() || ball >= box.Dy() {
-				t.Errorf("%d DPI: basketball %d is %d wide, in %v", dpi, i, ball, box)
-			}
-			if i > 0 && ball <= ballSize(i-1, dpi) {
-				t.Errorf("%d DPI: basketball %d isn't bigger than the one before it", dpi, i)
+			if got := l.itemAt(at); got != menuItem(i) {
+				t.Errorf("%d DPI: %v is on item %d, want %d", dpi, at, got, i)
 			}
 		}
-		for _, item := range []menuItem{clearItem, gamesItem, quitItem} {
-			if !l.items[item].In(l.bar) {
-				t.Errorf("%d DPI: item %d isn't in the bar", dpi, item)
-			}
+	}
+	for i := range sizes {
+		box, ball := l.items[sizeItem+menuItem(i)], ballSize(i, dpi)
+		if !box.In(l.sizes) {
+			t.Errorf("%d DPI: size %d isn't in the row with the sizes", dpi, i)
 		}
-		for _, at := range []image.Point{{}, {-1, -1}, l.size, l.head.Min, {l.items[0].Max.X, l.items[0].Min.Y}} {
-			if got := l.itemAt(at); got != noItem {
-				t.Errorf("%d DPI: %v is on item %d, want none", dpi, at, got)
-			}
+		if ball >= box.Dx() || ball >= box.Dy() {
+			t.Errorf("%d DPI: basketball %d is %d wide, in %v", dpi, i, ball, box)
+		}
+		if i > 0 && ball <= ballSize(i-1, dpi) {
+			t.Errorf("%d DPI: basketball %d isn't bigger than the one before it", dpi, i)
+		}
+	}
+	for _, item := range []menuItem{clearItem, gamesItem, quitItem} {
+		if !l.items[item].In(l.bar) {
+			t.Errorf("%d DPI: item %d isn't in the bar", dpi, item)
+		}
+	}
+	for _, at := range []image.Point{{}, {-1, -1}, l.size, l.head.Min, {l.items[0].Max.X, l.items[0].Min.Y}} {
+		if got := l.itemAt(at); got != noItem {
+			t.Errorf("%d DPI: %v is on item %d, want none", dpi, at, got)
 		}
 	}
 }
@@ -141,10 +155,10 @@ func TestLayOutMenu(t *testing.T) {
 // same, and the mouse is never on a size that isn't shown.
 func TestLayOutSizes(t *testing.T) {
 	for _, dpi := range everyDPI() {
-		all := layOutMenu(len(sizes), dpi)
-		first, last := all.items[sizeItem], all.items[quitItem-1]
+		all := layOutMenu(len(sizes), false, dpi)
+		first, last := all.items[sizeItem], all.items[updateItem-1]
 		for shown := 1; shown <= len(sizes); shown++ {
-			l := layOutMenu(shown, dpi)
+			l := layOutMenu(shown, false, dpi)
 			if l.size != all.size {
 				t.Errorf("%d DPI, %d sizes: the menu is %v, want %v", dpi, shown, l.size, all.size)
 			}
@@ -178,6 +192,13 @@ func TestLayOutSizes(t *testing.T) {
 // icon is. With the taskbar at the bottom, the gear and See games are in the same
 // place, and so are the bars they're in.
 func TestMenuAndPopupLineUp(t *testing.T) {
+	for _, update := range []bool{false, true} {
+		testMenuAndPopupLineUp(t, update)
+	}
+}
+
+func testMenuAndPopupLineUp(t *testing.T, update bool) {
+	t.Helper()
 	bottomTaskbar := 0
 	forEachScreen(func(name string, dpi int, icon, work image.Rectangle) {
 		// The menu's buttons are always at its bottom, and the days may not be.
@@ -186,7 +207,7 @@ func TestMenuAndPopupLineUp(t *testing.T) {
 			bottomTaskbar++
 		}
 		gap := scale(screenGap, dpi)
-		m := layOutMenu(len(sizes), dpi)
+		m := layOutMenu(len(sizes), update, dpi)
 		menuAt, _ := place(m.size, icon, work, gap)
 		rows := roomForRows(work.Dy()-2*gap, dpi)
 		room, daysOnTop := place(roomSize(rows, dpi), icon, work, gap)
@@ -218,10 +239,12 @@ func TestMenuAndPopupLineUp(t *testing.T) {
 // Wherever the icon is, the whole menu is on the screen and clear of the icon.
 func TestMenuFits(t *testing.T) {
 	forEachScreen(func(name string, dpi int, icon, work image.Rectangle) {
-		size := layOutMenu(len(sizes), dpi).size
-		at, _ := place(size, icon, work, scale(screenGap, dpi))
-		if at.Size() != size || !at.In(work) || at.Overlaps(icon) {
-			t.Errorf("%s: %v isn't on the screen %v, or covers the icon %v", name, at, work, icon)
+		for _, update := range []bool{false, true} {
+			size := layOutMenu(len(sizes), update, dpi).size
+			at, _ := place(size, icon, work, scale(screenGap, dpi))
+			if at.Size() != size || !at.In(work) || at.Overlaps(icon) {
+				t.Errorf("%s: %v isn't on the screen %v, or covers the icon %v", name, at, work, icon)
+			}
 		}
 	})
 }
@@ -233,51 +256,63 @@ func TestKeyItem(t *testing.T) {
 		key  int
 		back bool
 		want menuItem
+
+		update bool
 	}{
-		{"the first key", noItem, win.VK_DOWN, false, 0},
-		{"Tab first", noItem, win.VK_TAB, false, 0},
-		{"another key first", noItem, 'A', false, noItem},
-		{"another key", 7, 'A', false, 7},
-		{"right", 0, win.VK_RIGHT, false, 1},
-		{"right at the end of a row", 4, win.VK_RIGHT, false, 4},
-		{"left", 6, win.VK_LEFT, false, 5},
-		{"left at the start of a row", 5, win.VK_LEFT, false, 5},
-		{"down", 3, win.VK_DOWN, false, 8},
-		{"up", 8, win.VK_UP, false, 3},
-		{"up from the top", 3, win.VK_UP, false, 3},
-		{"down from the first of the last row", 25, win.VK_DOWN, false, startItem},
-		{"down from the last team", 29, win.VK_DOWN, false, startItem},
-		{"right from the last team", 29, win.VK_RIGHT, false, 29},
-		{"up to the teams", startItem, win.VK_UP, false, 25},
-		{"left in the row", startItem, win.VK_LEFT, false, startItem},
-		{"right to why?", startItem, win.VK_RIGHT, false, whyItem},
-		{"left from why?", whyItem, win.VK_LEFT, false, startItem},
-		{"right in the row", whyItem, win.VK_RIGHT, false, whyItem},
-		{"up from why?", whyItem, win.VK_UP, false, 25},
-		{"down from why?", whyItem, win.VK_DOWN, false, sizeItem},
-		{"down to the size", startItem, win.VK_DOWN, false, sizeItem},
-		{"to a bigger size", sizeItem, win.VK_RIGHT, false, sizeItem + 1},
-		{"to a smaller size", sizeItem + 1, win.VK_LEFT, false, sizeItem},
-		{"left of the smallest size", sizeItem, win.VK_LEFT, false, sizeItem},
-		{"right of the biggest size", sizeItem + sizeCount - 1, win.VK_RIGHT, false, sizeItem + sizeCount - 1},
-		{"up from a size", sizeItem + 3, win.VK_UP, false, startItem},
-		{"down to the buttons", sizeItem + 3, win.VK_DOWN, false, gamesItem},
-		{"right from the last button", gamesItem, win.VK_RIGHT, false, gamesItem},
-		{"to the middle button", gamesItem, win.VK_LEFT, false, clearItem},
-		{"to the left button", clearItem, win.VK_LEFT, false, quitItem},
-		{"left from the first button", quitItem, win.VK_LEFT, false, quitItem},
-		{"back to the right", quitItem, win.VK_RIGHT, false, clearItem},
-		{"up from the buttons", quitItem, win.VK_UP, false, sizeItem},
-		{"down from the bottom", quitItem, win.VK_DOWN, false, quitItem},
-		{"Tab", 29, win.VK_TAB, false, startItem},
-		{"Tab to why?", startItem, win.VK_TAB, false, whyItem},
-		{"Tab from why?", whyItem, win.VK_TAB, false, sizeItem},
-		{"Tab from the end", gamesItem, win.VK_TAB, false, 0},
-		{"Shift+Tab", startItem, win.VK_TAB, true, 29},
-		{"Shift+Tab from the start", 0, win.VK_TAB, true, gamesItem},
+		{"the first key", noItem, win.VK_DOWN, false, 0, false},
+		{"Tab first", noItem, win.VK_TAB, false, 0, false},
+		{"another key first", noItem, 'A', false, noItem, false},
+		{"another key", 7, 'A', false, 7, false},
+		{"right", 0, win.VK_RIGHT, false, 1, false},
+		{"right at the end of a row", 4, win.VK_RIGHT, false, 4, false},
+		{"left", 6, win.VK_LEFT, false, 5, false},
+		{"left at the start of a row", 5, win.VK_LEFT, false, 5, false},
+		{"down", 3, win.VK_DOWN, false, 8, false},
+		{"up", 8, win.VK_UP, false, 3, false},
+		{"up from the top", 3, win.VK_UP, false, 3, false},
+		{"down from the first of the last row", 25, win.VK_DOWN, false, startItem, false},
+		{"down from the last team", 29, win.VK_DOWN, false, startItem, false},
+		{"right from the last team", 29, win.VK_RIGHT, false, 29, false},
+		{"up to the teams", startItem, win.VK_UP, false, 25, false},
+		{"left in the row", startItem, win.VK_LEFT, false, startItem, false},
+		{"right to why?", startItem, win.VK_RIGHT, false, whyItem, false},
+		{"left from why?", whyItem, win.VK_LEFT, false, startItem, false},
+		{"right in the row", whyItem, win.VK_RIGHT, false, whyItem, false},
+		{"up from why?", whyItem, win.VK_UP, false, 25, false},
+		{"down from why?", whyItem, win.VK_DOWN, false, sizeItem, false},
+		{"down to the size", startItem, win.VK_DOWN, false, sizeItem, false},
+		{"to a bigger size", sizeItem, win.VK_RIGHT, false, sizeItem + 1, false},
+		{"to a smaller size", sizeItem + 1, win.VK_LEFT, false, sizeItem, false},
+		{"left of the smallest size", sizeItem, win.VK_LEFT, false, sizeItem, false},
+		{"right of the biggest size", sizeItem + sizeCount - 1, win.VK_RIGHT, false, sizeItem + sizeCount - 1, false},
+		{"up from a size", sizeItem + 3, win.VK_UP, false, startItem, false},
+		{"down to the buttons", sizeItem + 3, win.VK_DOWN, false, gamesItem, false},
+		{"right from the last button", gamesItem, win.VK_RIGHT, false, gamesItem, false},
+		{"to the middle button", gamesItem, win.VK_LEFT, false, clearItem, false},
+		{"to the left button", clearItem, win.VK_LEFT, false, quitItem, false},
+		{"left from the first button", quitItem, win.VK_LEFT, false, quitItem, false},
+		{"back to the right", quitItem, win.VK_RIGHT, false, clearItem, false},
+		{"up from the buttons", quitItem, win.VK_UP, false, sizeItem, false},
+		{"down from the bottom", quitItem, win.VK_DOWN, false, quitItem, false},
+		{"Tab", 29, win.VK_TAB, false, startItem, false},
+		{"Tab to why?", startItem, win.VK_TAB, false, whyItem, false},
+		{"Tab from why?", whyItem, win.VK_TAB, false, sizeItem, false},
+		{"Tab from the end", gamesItem, win.VK_TAB, false, 0, false},
+		{"Shift+Tab", startItem, win.VK_TAB, true, 29, false},
+		{"Shift+Tab from the start", 0, win.VK_TAB, true, gamesItem, false},
+		{"down to the update", sizeItem + 3, win.VK_DOWN, false, updateItem, true},
+		{"down from the update", updateItem, win.VK_DOWN, false, gamesItem, true},
+		{"up from the update", updateItem, win.VK_UP, false, sizeItem, true},
+		{"left on the update", updateItem, win.VK_LEFT, false, updateItem, true},
+		{"right on the update", updateItem, win.VK_RIGHT, false, updateItem, true},
+		{"up to the update", clearItem, win.VK_UP, false, updateItem, true},
+		{"Tab to the update", updateItem - 1, win.VK_TAB, false, updateItem, true},
+		{"Tab from the update", updateItem, win.VK_TAB, false, quitItem, true},
+		{"Tab without an update", updateItem - 1, win.VK_TAB, false, quitItem, false},
+		{"Shift+Tab without an update", quitItem, win.VK_TAB, true, updateItem - 1, false},
 	}
 	for _, tt := range tests {
-		if got := keyItem(tt.from, tt.key, tt.back, len(sizes)); got != tt.want {
+		if got := keyItem(tt.from, tt.key, tt.back, len(sizes), tt.update); got != tt.want {
 			t.Errorf("%s: got %d, want %d", tt.name, got, tt.want)
 		}
 	}
@@ -286,6 +321,13 @@ func TestKeyItem(t *testing.T) {
 // The arrows alone reach everything that's shown, and so does Tab, either way. No key
 // leaves the menu or goes to a size that isn't shown.
 func TestKeysReachEverything(t *testing.T) {
+	for _, update := range []bool{false, true} {
+		testKeysReachEverything(t, update)
+	}
+}
+
+func testKeysReachEverything(t *testing.T, update bool) {
+	t.Helper()
 	type press struct {
 		key  int
 		back bool
@@ -301,7 +343,7 @@ func TestKeysReachEverything(t *testing.T) {
 			for len(next) > 0 {
 				from := next[0]
 				next = next[1:]
-				if from < 0 || from >= itemCount || from >= sizeItem+menuItem(shown) && from < quitItem {
+				if from < 0 || from >= itemCount || from >= sizeItem+menuItem(shown) && from < updateItem || from == updateItem && !update {
 					t.Fatalf("%d sizes: %s: a key goes to item %d", shown, name, from)
 				}
 				if seen[from] {
@@ -309,10 +351,14 @@ func TestKeysReachEverything(t *testing.T) {
 				}
 				seen[from] = true
 				for _, p := range presses {
-					next = append(next, keyItem(from, p.key, p.back, shown))
+					next = append(next, keyItem(from, p.key, p.back, shown, update))
 				}
 			}
-			if want := int(itemCount) - len(sizes) + shown; len(seen) != want {
+			want := int(itemCount) - len(sizes) + shown
+			if !update {
+				want--
+			}
+			if len(seen) != want {
 				t.Errorf("%d sizes: %s: reached %d of %d items", shown, name, len(seen), want)
 			}
 		}

@@ -15,6 +15,7 @@ import (
 	"github.com/RyanDBurke/tray-young/internal/settings"
 	"github.com/RyanDBurke/tray-young/internal/startup"
 	"github.com/RyanDBurke/tray-young/internal/tray"
+	"github.com/RyanDBurke/tray-young/internal/update"
 )
 
 const (
@@ -56,6 +57,7 @@ func Run(exe, appLock string) {
 		removeFiles: func() error {
 			// Only there if an update was cut short.
 			os.Remove(exe + install.NewSuffix)
+			update.RemoveOld()
 			return errors.Join(removeLicenses(dir, patience), removeFolder(dir, patience))
 		},
 		removeEntries: func() error { return removeEntries(exe) },

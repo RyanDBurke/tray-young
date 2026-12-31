@@ -98,7 +98,7 @@ func testClickingASizeAgain(t *testing.T, from, to, dpi int, icon, work image.Re
 	resize := func(size int) {
 		m.size = chooseSize(size, dpi, work)
 		m.dpi = sizedDPI(m.size.now, dpi)
-		m.layout = layOutMenu(m.size.shown, m.dpi)
+		m.layout = layOutMenu(m.size.shown, m.updating != noUpdate, m.dpi)
 		m.at, _ = place(m.layout.size, icon, work, scale(screenGap, m.dpi))
 	}
 	resize(sizes[from])
@@ -155,11 +155,13 @@ func TestDrawAtEverySize(t *testing.T) {
 				for i := range sizes {
 					balls = append(balls, art.Ball(ballSize(i, dpi)))
 				}
-				l := layOutMenu(len(balls), dpi)
-				p.menu(l, []string{"DEN"}, true, normalSize, balls, sizeItem)
+				l := layOutMenu(len(balls), true, dpi)
+				for updating := noUpdate; updating <= updateFailedAgain; updating++ {
+					p.menu(l, []string{"DEN"}, true, normalSize, balls, updating, updateItem)
+				}
 				p.question(l.size, layOutQuestion(l.size, dpi), cancelItem)
 				v := night(5, 1, "old")
-				p.draw(v, layOut(v, false, dpi), today)
+				p.draw(v, layOut(v, false, dpi), today, true)
 			}); err != nil {
 				t.Fatal(err)
 			}

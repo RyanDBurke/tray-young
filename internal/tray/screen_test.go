@@ -65,7 +65,7 @@ func TestScreenTextFits(t *testing.T) {
 		err = win.Measure(func(c win.Canvas) {
 			p := painter{Canvas: c, fonts: a.fonts, dpi: dpi}
 			l := layOutScreen(whereScreen, 0, dpi)
-			if got, room := p.whereWidth(a.smallBall), l.panel.Dx()-2*scale(pickerRadius, dpi); got > room {
+			if got, room := p.whereWidth(a.smallBall), l.panel.Dx()-2*scale(buttonRadius, dpi); got > room {
 				t.Errorf("at %d, where to find the app is %d wide, and %d fits", dpi, got, room)
 			}
 			first := p.TextSize(a.fonts.day, bullet+hiddenWord+hiddenText).X

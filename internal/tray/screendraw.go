@@ -77,8 +77,8 @@ func (p painter) screen(s Screen, l screenLayout, a screenArt, notes, teams []st
 // where says where to find the app. Its lines start at the left, and the widest is in
 // the middle of the panel.
 func (p painter) where(l screenLayout, ball *image.NRGBA) {
-	p.box(l.panel, pickerRadius, p.panel)
-	p.outline(l.panel, pickerRadius, tileLine, p.upcoming)
+	p.box(l.panel, buttonRadius, p.panel)
+	p.outline(l.panel, buttonRadius, tileLine, p.upcoming)
 
 	indent := p.TextSize(p.fonts.day, bullet).X
 	left := (l.panel.Dx() - p.whereWidth(ball)) / 2

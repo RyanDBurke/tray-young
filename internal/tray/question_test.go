@@ -14,7 +14,7 @@ func openTestMenu(dpi int) (m *menu, picked *[]menuItem) {
 	picked = new([]menuItem)
 	m = &menu{open: true, lit: noItem, mouse: offScreen, dpi: dpi, size: sizeChoice{normalSize, len(sizes)}}
 	m.picked = func(item menuItem) { *picked = append(*picked, item) }
-	m.layout = layOutMenu(len(sizes), dpi)
+	m.layout = layOutMenu(len(sizes), false, dpi)
 	m.question, m.why = layOutQuestion(m.layout.size, dpi), layOutWhy(m.layout.size, dpi)
 	m.at = image.Rectangle{Max: m.layout.size}.Add(image.Pt(300, 200))
 	return m, picked
@@ -119,7 +119,7 @@ func TestQuestionCoversTheMenu(t *testing.T) {
 
 func TestLayOutQuestion(t *testing.T) {
 	for _, dpi := range everyDPI() {
-		l := layOutMenu(len(sizes), dpi)
+		l := layOutMenu(len(sizes), false, dpi)
 		q := layOutQuestion(l.size, dpi)
 		if !q.box.In(image.Rectangle{Max: l.size}.Inset(scale(pad, dpi))) {
 			t.Errorf("%d DPI: the question is at %v, in a menu of %v", dpi, q.box, l.size)

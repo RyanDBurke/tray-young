@@ -27,6 +27,7 @@ const (
 
 	wmIcon   = win.WM_APP + 1 // Windows sends this when something happens to the icon
 	wmScores = win.WM_APP + 2 // there are new scores
+	wmUpdate = win.WM_APP + 3 // an updateResult
 
 	// The setup timer retries what may not work right away: adding the icon,
 	// if the app starts before the taskbar is ready, and pinning it.
@@ -50,6 +51,9 @@ type tray struct {
 	teams  []string                       // the user's, by their abbreviations
 	size   int                            // the one the user picked, from sizes
 
+	updates  Updates
+	updating updateState
+
 	added    bool // the icon is in the tray
 	icon     windows.Handle
 	iconSize int // in pixels
@@ -64,8 +68,9 @@ type tray struct {
 }
 
 // Run shows the icon until the user quits. It calls watch on another goroutine
-// to get the scores: watch calls publish with each new set, and blocks.
-func Run(watch func(publish func(refresh.Scores))) error {
+// to get the scores: watch calls publish with each new set, and blocks. updates is how
+// it gets newer versions.
+func Run(watch func(publish func(refresh.Scores)), updates Updates) error {
 	// A window belongs to the OS thread that created it, and only that thread
 	// gets its messages. Go moves goroutines between threads, so stay on one.
 	runtime.LockOSThread()
@@ -74,7 +79,7 @@ func Run(watch func(publish func(refresh.Scores))) error {
 	// Must come before any window. If it fails, the icon is only blurrier.
 	_ = win.SetPerMonitorDPIAware()
 
-	t := &tray{pinTries: pinTries, teams: realTeams(settings.Teams()), size: realSize(settings.Size())}
+	t := &tray{updates: updates, pinTries: pinTries, teams: realTeams(settings.Teams()), size: realSize(settings.Size())}
 	if err := t.createWindow(); err != nil {
 		return err
 	}
@@ -94,6 +99,8 @@ func Run(watch func(publish func(refresh.Scores))) error {
 		t.latest.Store(&s)
 		win.PostMessage(t.hwnd, wmScores, 0, 0) // so the tray's own thread shows them
 	})
+
+	t.watchUpdates()
 
 	// Wait for a message, hand it to wndProc, and repeat until PostQuitMessage.
 	var msg win.MSG
@@ -164,6 +171,9 @@ func (t *tray) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 		return 0
 	case wmScores:
 		t.update()
+		return 0
+	case wmUpdate:
+		t.setUpdating(t.updating.after(updateResult(wParam)))
 		return 0
 	case win.WM_TIMER:
 		switch wParam {
@@ -287,7 +297,7 @@ func (t *tray) showPopup(icon image.Rectangle, byKeyboard bool) {
 
 // updatePopup brings the open popup up to date.
 func (t *tray) updatePopup() {
-	if t.popup.update(t.latest.Load(), t.teams) != nil {
+	if t.popup.update(t.latest.Load(), t.teams, t.updating != noUpdate) != nil {
 		t.popupFailed()
 	}
 }

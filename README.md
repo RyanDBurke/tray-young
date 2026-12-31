@@ -34,6 +34,7 @@
 - **Hover** over the basketball to see today's games, with scores or tip-off times in your time zone. Yesterday's and tomorrow's are a click away.
 - **Click the gear** to pick up to three teams. Their games come first, with a star.
 - **Make it bigger or smaller** with the gear too. Under Size, each basketball is a size.
+- **It tells you when there's an update.** The gear gets an orange dot. Once a day the app asks GitHub for the latest version, and sends nothing about you.
 - **It starts with Windows.** You can turn that off with the gear, or in Windows under Settings > Apps > Startup, where it's called tray-young.
 
 Scores come from an unofficial ESPN feed that could change at any time, and can be about a minute old.
@@ -54,7 +55,9 @@ It installs for your account only, so it doesn't need an administrator. It's in 
 
 **If you can't see the icon:** click the **^** arrow by the clock, and drag the basketball onto the taskbar.
 
-**To update:** do the same with the new zip, and choose **Update**. Your teams and settings are kept. If you had version 0.1.0 in a folder of your own, you can delete that folder afterwards.
+**To update:** when the gear has an orange dot, click it, then **Update available**, and choose **Update**. Your teams and settings are kept. You can also get the new zip and open it as above.
+
+**If you have version 0.1.0,** it can't tell you about updates, so get the new zip. You can delete the folder you had it in afterwards.
 
 ## Uninstall
 

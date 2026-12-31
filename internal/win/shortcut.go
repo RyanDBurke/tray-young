@@ -51,16 +51,24 @@ func (o comObject) call(method int, args ...uintptr) error {
 	return nil
 }
 
-// withShellLink calls do with a new ShellLink, and its part for files.
-func withShellLink(do func(link, file comObject) error) error {
-	// COM is turned on for one OS thread.
+// withCOM calls do with COM turned on.
+func withCOM(do func() error) error {
+	// It's turned on for one OS thread.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED); err != nil && !errors.Is(err, errAlreadyBegun) {
 		return err
 	}
 	defer windows.CoUninitialize()
+	return do()
+}
 
+// withShellLink calls do with a new ShellLink, and its part for files.
+func withShellLink(do func(link, file comObject) error) error {
+	return withCOM(func() error { return useShellLink(do) })
+}
+
+func useShellLink(do func(link, file comObject) error) error {
 	var link, file comObject
 	r, _, _ := procCoCreateInstance.Call(uintptr(unsafe.Pointer(&clsidShellLink)), 0, clsctxInprocServer,
 		uintptr(unsafe.Pointer(&iidShellLink)), uintptr(unsafe.Pointer(&link.p)))
