@@ -272,6 +272,7 @@ They're for installing and uninstalling, and in `internal/tray`, because they're
 - Keep code that touches real windows thin, and move the logic around it into plain functions with tests. Prefer table-driven tests.
 - Tests never use the network.
 - `build.ps1` and CI run the same checks: `gofmt`, `go vet`, `staticcheck`, `go test`, then builds for x64 and ARM64. Change both together.
+- **Pull requests that only change `.md` files skip `build`.** A quick job before it, `changes`, compares the files. Pushes to `main` and releases always run everything. Don't use `paths-ignore` for this: it skips the whole workflow, and the required check would stay pending and block the merge, while GitHub counts a skipped job as passed. If `changes` fails, `build` runs. A test that reads an `.md` file wouldn't run on these pull requests.
 - CI keeps each build's exes for 7 days (`tray-young-x64` and `tray-young-arm64`), for trying a change on another PC.
 - CI has a read-only token, and its actions are pinned to full commit SHAs. Only the job that publishes a release can write.
 - **`main` only changes through a pull request whose CI passed**, for the maintainer too (#9). GitHub's rule looks for a check named `build`, which is the job in `ci.yml`. If that's renamed, no pull request can be merged until the rule is changed too.
