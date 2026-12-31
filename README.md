@@ -31,19 +31,16 @@
 
 ## What it does
 
-**HOVER** over the basketball <img src="internal/art/ball.png" width="20" alt="(the app's icon)"> to see live scores and tip-off times
-
-**FAVORITE** your top teams
+- **HOVER** over the basketball <img src="internal/art/ball.png" width="20" alt="(the app's icon)"> to see live scores and tip-off times
+- **FAVORITE** your top teams
 
 ## Download
 
 [![Latest release](https://img.shields.io/github/v/release/RyanDBurke/tray-young?label=latest%20release)](https://github.com/RyanDBurke/tray-young/releases/latest)
 
-**DOWNLOAD** the `tray-young-x64.zip` or `tray-young-arm64.zip`
-
-**EXTRACT** the zipped folder
-
-**DOUBLE-CLICK** `tray-young.exe` and follow the installation window
+1. **DOWNLOAD** the `tray-young-x64.zip` or `tray-young-arm64.zip`
+2. **EXTRACT** the zipped folder
+3. **DOUBLE-CLICK** `tray-young.exe` and follow the installation window
 
 > [!WARNING]
 > The app is not signed as of 12/31/26. I'm working on it.
@@ -61,15 +58,14 @@ Settings
 
 ## Developers
 
-**REQUIREMENTS** [Go](https://go.dev/dl/)
+- **REQUIREMENTS** [Go](https://go.dev/dl/)
+- **THEN** run this in PowerShell from the repo's root
 
-**THEN** run this in PowerShell from the repo's root
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\build.ps1
+  ```
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-**DESIGN** conventions are in [`docs/architecture.md`](docs/architecture.md)
+- **DESIGN** conventions are in [`docs/architecture.md`](docs/architecture.md)
 
 ## License
 
