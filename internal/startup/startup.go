@@ -15,6 +15,10 @@ import (
 	"github.com/RyanDBurke/tray-young/internal/settings"
 )
 
+// Flag is the argument that Windows starts the app with. It tells that apart from the
+// user opening the app, who gets to see a screen that says so.
+const Flag = "--startup"
+
 const (
 	// name is what the app is called in both of Windows' keys. Users may see it.
 	name = "Tray Young"
@@ -47,8 +51,8 @@ const (
 )
 
 // Register is for every time the app starts. The first time, it adds exe to the
-// apps that start with Windows. After that it only corrects the path, if the exe
-// has moved. It never changes whether that's on.
+// apps that start with Windows. After that it only corrects the command, if the exe
+// has moved or the command is from before Flag. It never changes whether that's on.
 func Register(exe string) error {
 	want, err := command(exe)
 	if err != nil {
@@ -141,7 +145,7 @@ func command(exe string) (string, error) {
 	if exe == "" {
 		return "", errors.New("the exe's path isn't known")
 	}
-	c := `"` + exe + `"` // in quotes, because it may have spaces
+	c := `"` + exe + `" ` + Flag // in quotes, because it may have spaces
 	if n := len(utf16.Encode([]rune(c))); n > maxCommand {
 		return "", fmt.Errorf("the exe's path is too long to start with Windows: %d characters, and %d fit", n, maxCommand)
 	}

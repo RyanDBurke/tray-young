@@ -91,12 +91,9 @@ func layOutMenu(shownSizes, dpi int) menuLayout {
 	l.head = next(s(menuHeadHeight))
 	l.head.Min.X += s(menuHeadPad)
 	l.head.Max.X -= s(menuHeadPad)
-	grid := next(menuRows*s(menuTeamHeight) + (menuRows-1)*s(tileGap))
+	grid := next(teamsHeight(dpi))
 	for i := range teamCount {
-		row := grid
-		row.Min.Y += i / menuColumns * (s(menuTeamHeight) + s(tileGap))
-		row.Max.Y = row.Min.Y + s(menuTeamHeight)
-		l.items[i] = column(row, i%menuColumns, menuColumns, s(tileGap))
+		l.items[i] = teamBox(grid, i, dpi)
 	}
 	row := next(s(menuRowHeight))
 	l.items[startItem] = row
@@ -118,6 +115,19 @@ func layOutMenu(shownSizes, dpi int) menuLayout {
 	}
 	l.size = image.Pt(s(popupWidth), y) // y includes the space below the last part
 	return l
+}
+
+// teamsHeight is how high all the teams are together.
+func teamsHeight(dpi int) int {
+	return menuRows*scale(menuTeamHeight, dpi) + (menuRows-1)*scale(tileGap, dpi)
+}
+
+// teamBox returns where a team goes in a box for all of them.
+func teamBox(grid image.Rectangle, i, dpi int) image.Rectangle {
+	row, gap := grid, scale(tileGap, dpi)
+	row.Min.Y += i / menuColumns * (scale(menuTeamHeight, dpi) + gap)
+	row.Max.Y = row.Min.Y + scale(menuTeamHeight, dpi)
+	return column(row, i%menuColumns, menuColumns, gap)
 }
 
 // Sizes in the question at 100% scaling, in pixels.

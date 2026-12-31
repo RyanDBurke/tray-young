@@ -35,6 +35,7 @@ const (
 	WM_MOUSEACTIVATE = 0x0021
 	WM_CONTEXTMENU   = 0x007B
 	WM_DISPLAYCHANGE = 0x007E
+	WM_NCHITTEST     = 0x0084 // asks what part of a window the mouse is on
 	WM_KEYDOWN       = 0x0100
 	WM_TIMER         = 0x0113
 	WM_MOUSEMOVE     = 0x0200
@@ -48,6 +49,12 @@ const (
 const (
 	MA_ACTIVATE   = 1
 	MA_NOACTIVATE = 3
+)
+
+// Answers to WM_NCHITTEST.
+const (
+	HTCLIENT  = 1
+	HTCAPTION = 2 // the title bar, which the window can be dragged by
 )
 
 // WA_INACTIVE is the low half of WM_ACTIVATE's wParam when the focus was lost.

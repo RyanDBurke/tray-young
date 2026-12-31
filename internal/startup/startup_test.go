@@ -89,9 +89,9 @@ func TestRegister(t *testing.T) {
 	testKeys(t)
 	check(t, "before the first run", false, "")
 	register(t, exe)
-	check(t, "after the first run", true, `"C:\My Apps\tray-young.exe"`)
+	check(t, "after the first run", true, `"C:\My Apps\tray-young.exe" --startup`)
 	register(t, moved)
-	check(t, "after moving", true, `"D:\tray-young.exe"`)
+	check(t, "after moving", true, `"D:\tray-young.exe" --startup`)
 }
 
 func TestStaysOff(t *testing.T) {
@@ -107,13 +107,13 @@ func TestStaysOff(t *testing.T) {
 			register(t, exe)
 			turnOff(t)
 			// The command stays, or Windows' list wouldn't have the app.
-			check(t, "turned off", false, `"C:\My Apps\tray-young.exe"`)
+			check(t, "turned off", false, `"C:\My Apps\tray-young.exe" --startup`)
 			register(t, exe)
-			check(t, "run again", false, `"C:\My Apps\tray-young.exe"`)
+			check(t, "run again", false, `"C:\My Apps\tray-young.exe" --startup`)
 			register(t, moved)
-			check(t, "moved and run again", false, `"D:\tray-young.exe"`)
+			check(t, "moved and run again", false, `"D:\tray-young.exe" --startup`)
 			set(t, true)
-			check(t, "turned on again", true, `"C:\My Apps\tray-young.exe"`)
+			check(t, "turned on again", true, `"C:\My Apps\tray-young.exe" --startup`)
 		})
 	}
 }
@@ -122,7 +122,7 @@ func TestOffBeforeTheFirstRun(t *testing.T) {
 	testKeys(t)
 	setMark(t, offByWindows) // from a copy whose settings were removed
 	register(t, exe)
-	check(t, "after the first run", false, `"C:\My Apps\tray-young.exe"`)
+	check(t, "after the first run", false, `"C:\My Apps\tray-young.exe" --startup`)
 }
 
 func TestRemovedSomeOtherWay(t *testing.T) {
@@ -132,7 +132,7 @@ func TestRemovedSomeOtherWay(t *testing.T) {
 	register(t, exe)
 	check(t, "run again", false, "")
 	set(t, true)
-	check(t, "turned on", true, `"C:\My Apps\tray-young.exe"`)
+	check(t, "turned on", true, `"C:\My Apps\tray-young.exe" --startup`)
 }
 
 func TestMarks(t *testing.T) {
@@ -187,11 +187,12 @@ func TestSetWritesWindowsMarks(t *testing.T) {
 
 func TestPathTooLong(t *testing.T) {
 	testKeys(t)
+	most := maxCommand - len(`"" `+Flag)
 	long := func(n int) string { return `C:\` + strings.Repeat("é", n-len(`C:\`)) }
-	if _, err := command(long(maxCommand - 2)); err != nil {
+	if _, err := command(long(most)); err != nil {
 		t.Errorf("one that just fits: %v", err)
 	}
-	for _, path := range []string{long(maxCommand - 1), ""} {
+	for _, path := range []string{long(most + 1), ""} {
 		if Register(path) == nil || Set(path, true, now) == nil {
 			t.Errorf("a path of %d bytes gives no error", len(path))
 		}
@@ -199,7 +200,7 @@ func TestPathTooLong(t *testing.T) {
 	}
 	// It wasn't added, so the next run tries again.
 	register(t, exe)
-	check(t, "after moving it to a shorter path", true, `"C:\My Apps\tray-young.exe"`)
+	check(t, "after moving it to a shorter path", true, `"C:\My Apps\tray-young.exe" --startup`)
 }
 
 func TestRemove(t *testing.T) {
@@ -229,5 +230,17 @@ func TestRemove(t *testing.T) {
 	}
 	if err := Remove(); err != nil {
 		t.Errorf("the second time: %v", err)
+	}
+}
+
+// Before Flag, the command was only the path. Whether it's on mustn't change.
+func TestRegisterAddsTheFlag(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		testKeys(t)
+		register(t, exe)
+		set(t, on)
+		change(t, runKey, func(k registry.Key) error { return k.SetStringValue(name, `"`+exe+`"`) })
+		register(t, exe)
+		check(t, "after an update", on, `"C:\My Apps\tray-young.exe" --startup`)
 	}
 }

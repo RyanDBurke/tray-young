@@ -49,7 +49,6 @@ func removeIfOurs(path string, hashes []string, wait time.Duration) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		advice := "If it's Tray Young's, delete it yourself."
 		if err == nil {
 			sum := sha256.Sum256(data)
 			if !slices.Contains(hashes, hex.EncodeToString(sum[:])) {
@@ -58,19 +57,18 @@ func removeIfOurs(path string, hashes []string, wait time.Duration) error {
 			if err = os.Remove(path); err == nil {
 				return nil
 			}
-			advice = "Delete it yourself."
 		}
 		if time.Now().After(end) {
-			return problem(fmt.Sprintf("%s: %s. %s", path, reason(err), advice))
+			return err
 		}
 	}
 }
 
 // removeFolder deletes dir, but only if it's empty and isn't one of the user's own
-// folders. It reports whether dir is still there because of other files.
-func removeFolder(dir string, wait time.Duration) (hasOthers bool, err error) {
+// folders.
+func removeFolder(dir string, wait time.Duration) error {
 	if isUserFolder(dir) {
-		return false, nil
+		return nil
 	}
 	// Windows won't delete a folder that's a running program's current one.
 	if system, err := windows.GetSystemDirectory(); err == nil {
@@ -80,13 +78,13 @@ func removeFolder(dir string, wait time.Duration) (hasOthers bool, err error) {
 		// Never os.RemoveAll: this one fails if there's anything in the folder.
 		err := os.Remove(dir)
 		if err == nil || errors.Is(err, fs.ErrNotExist) {
-			return false, nil
+			return nil
 		}
 		if left, readErr := os.ReadDir(dir); readErr == nil && len(left) > 0 {
-			return true, nil
+			return nil
 		}
 		if time.Now().After(end) {
-			return false, problem(fmt.Sprintf("%s: %s. Delete the empty folder yourself.", dir, reason(err)))
+			return err
 		}
 	}
 }
@@ -157,20 +155,4 @@ func deleteAfterExit(moved string) error {
 		return err
 	}
 	return cmd.Process.Release()
-}
-
-// reason says in a few words why a file or folder couldn't be changed.
-func reason(err error) string {
-	if errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
-		return "another program is using it"
-	}
-	var path *fs.PathError
-	if errors.As(err, &path) {
-		err = path.Err
-	}
-	var link *os.LinkError
-	if errors.As(err, &link) {
-		err = link.Err
-	}
-	return strings.TrimSuffix(err.Error(), ".")
 }
