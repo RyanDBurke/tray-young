@@ -66,7 +66,6 @@ const (
 	titleRow      = 32
 	screenRow     = 21 // a line of text
 	screenButton  = 34
-	buttonsGap    = 8 // between two buttons
 	ballGap       = 10
 	noteSpace     = 6  // above the note
 	partSpace     = 14 // above the teams, and above where to find the app

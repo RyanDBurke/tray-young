@@ -12,6 +12,8 @@ One Windows program, `tray-young.exe`, with no main window, only a few screens f
 ESPN scoreboard ──▶ espn ──▶ games ──▶ refresh ──▶ tray ──▶ icon + popup
                     fetch    which day  when to     draw
                     + parse  is today   fetch next
+
+GitHub releases ──▶ update ──▶ tray ──▶ the menu's update button
 ```
 
 ## Decisions
@@ -47,6 +49,7 @@ tray-young/
 │   ├── settings/        what the user has chosen: their teams (#8), the size (#40)
 │   ├── startup/         starting with Windows (#27)
 │   ├── install/         opening the exe: installing, updating, or showing it's running (#47)
+│   ├── update/          finding and downloading a newer release (#51)
 │   ├── uninstall/       the entry in Installed apps, and removing the app (#38)
 │   └── win/             Windows API calls missing from x/sys/windows
 ├── tools/appicon/       developer tool: makes the exe's icon (#5)
@@ -56,12 +59,12 @@ tray-young/
 ```
 
 - **A package is a responsibility, not a file type.** No `util`, `common`, `helpers` or `models`. Create a package when its issue needs it, and merge it back if it ends up tiny.
-- **`games` and `win` import nothing from this module.** `espn` imports `games` for its types. `tray` never imports `espn`.
+- **`games`, `update` and `win` import nothing from this module.** `espn` imports `games` for its types. `tray` never imports `espn` or `update`; `main` connects them.
 - Sample files for tests go in `testdata/` next to the code that uses them.
 
 ## Network
 
-- **ESPN's scoreboard is the only thing the app contacts.** Requests carry nothing about the user, including their teams.
+- **The app contacts two things**: ESPN's scoreboard, and GitHub for newer releases (#51). Requests carry nothing about the user, including their teams and the version they have. The browser opens the website, not the app.
 - Every request has a timeout, and none runs on the tray's thread.
 - Treat every response as untrusted: a missing or odd field must never crash the app (#2).
 
@@ -94,6 +97,18 @@ The three days are fetched separately, one request at a time and today's first. 
 - **After a failure** it waits 1, 2, 4, 8, then 15 minutes, and keeps the last scores with the time they're from. The day changing ends the wait.
 - **A day that isn't known** has `Known` false, which mustn't be shown as a day with no games. It's still loading if there's no error either (`Day.Loading`).
 - **After sleep** it needs no signal from Windows. Go's timers count the time asleep, so a refresh that came due fires on waking.
+
+### Updates
+
+`internal/update` finds and downloads newer releases (#51). Only the installed copy looks for them, so a build that's being tried with `--run` doesn't.
+
+- **It asks GitHub's API for the latest release** when the app starts, and then once a day. That one is never a prerelease or a draft. After a failure it waits 1, 2, 4, 8, then 15 minutes, then an hour each time, and the user isn't told. One address can ask 60 times an hour, which people on the same network share.
+- **The answer has each zip's size and SHA-256**, so `SHA256SUMS.txt` isn't needed. Fetching that every day would also count as a download.
+- **Nothing is unpacked before the size and the checksum match.** Then only the exe is, to a temp folder of its own. The checksum catches a damaged download, but not a hijacked GitHub account, since both come from there.
+- **Downloads are only followed to `githubusercontent.com`**, which is where GitHub sends them.
+- **The new exe is opened like the user would**, so it shows the Update screen (see Installing), and nothing is installed until the user chooses Update. Windows doesn't warn about it, because a file that the app saves has no mark for downloads. An antivirus or Smart App Control may still block it.
+- **Old downloads are deleted** when the app starts, before the next download and when uninstalling. One that's still open stays until the next time.
+- **A version without this can't tell its users about a newer one**, such as 0.1.0.
 
 ## Time
 
@@ -131,8 +146,8 @@ The three days are fetched separately, one request at a time and today's first. 
 - **Order:** the games of the user's teams, then the rest. Both parts have live, upcoming, final, postponed, then canceled games, each by tip-off (`games.Sorted`). It's the same on every day. What's wrong, such as old scores, is said above them, all on one line.
 - **Team colors:** each abbreviation is on its team's color, in white, or in black on a light color. A thin line around it makes the black ones show on a dark popup. The colors are the only sign of the teams besides the letters: no logos. A team that isn't one of the 30 is plain text.
 - **A game of the user's teams** has a star, and comes first. It used to have a thick border too, but that made upcoming games look live (#29). The star is yellow, so it has a dark outline in light mode. Its tile is a whole row. Where that leaves too little room, which is on nights with 14 or 15 games on a 1080p screen at 200% or a 1440p one at 250%, or at the biggest sizes (#40), these games are in the two columns like the rest.
-- **The day selector** (#19) is at the popup's edge nearest the taskbar or the icon, so usually at the bottom. A click picks a day.
-- **The gear** (#24) is at the right end of the same bar, since there's no room for another row. It opens the menu in the popup's place. Otherwise only a right-click on the icon does, which nobody is told about.
+- **The day selector** (#19) is at the popup's edge nearest the taskbar or the icon, so usually at the bottom. A click picks a day. The days and the gear are buttons like the menu's, with a space between them (#51).
+- **The gear** (#24) is at the right end of the same bar, since there's no room for another row. It opens the menu in the popup's place. Otherwise only a right-click on the icon does, which nobody is told about. It has an orange dot when there's an update (#51), the same as the menu's button for it.
 - **The selector never moves.** When the popup opens, `place` finds room for a full day, which is 15 games in 9 rows and a line about what's wrong. A shorter list leaves the far end of that empty. The width is fixed, and the icon's place is only looked up when the popup opens.
 - **It has to fit on the screen.** A full day needs 526 pixels at 100% scaling, or 476 with 8 rows, which is exactly what a 1080p screen has at 200%. So nothing can be made higher without making something else lower. If there's still no room, the list ends in "+N more", so the selector is always on the screen.
 - **The font is Barlow Condensed**, built into the exe and given to Windows for this program only. Its digits aren't all as wide, so scores are written one digit at a time, or they'd move as they change. It has no arrow, so that's drawn.
@@ -151,6 +166,8 @@ A right-click on the icon opens it (#20), and so does the popup's gear (#24). It
 - **There can be 3 teams**, so that each can have a row in the popup. Then the others are faded and can't be picked.
 - **It stays open while teams are picked**, and each pick is saved right away, so the button isn't called Save or Done. Esc or a click elsewhere closes it.
 - **See games goes to the popup**, to see the picks right away. It looks like the popup's chosen day, and the two bars are in the same place with the taskbar at the bottom, so the mouse is already on the popup. Where it isn't, or if the keyboard picked See games, the popup stays until another window comes to the front. **Quit app** says "app" because a plain Quit looked like the way out of the menu. It's in red, since it closes the app (#29).
+- **Update available** (#51) is a button above the last three, with the dot that the gear has. It's only there when there's an update. `update.go` in `internal/tray` has what it says and does. If the download fails, it says so and tries again. If that fails too, it opens the website, where the downloads are. Whether there's a button is decided when the menu opens, so that nothing moves under the mouse.
+- **A click too many on it does nothing.** Without a connection a download fails right away, so the second half of a double click would try again. Clicks are ignored for as long as a double click can take after the button changes.
 - **Quit app asks first** (#42), in a box on top of the dimmed menu. Only Quit in there closes the app. Cancel and Esc go back to the menu, and closing the menu backs out too. It's drawn in the menu's own window, because another one would take the focus, which closes the menu. Cancel is lit first, so that Enter twice doesn't quit. A click on the dimmed part does nothing: if it backed out, the second half of a double click on Quit app would close the box right away.
 - **A click too many can't quit the app.** The gear and See games are in the same place with the taskbar at the bottom, so clicking there again only goes back and forth, and Quit app is at the other end. A test checks that the gear is never over Quit app or Clear teams, and another that the box that asks is never over Quit app. Clicks are also ignored for as long as a double click can take after the popup and the menu change places, and after that box closes, since there are teams behind it.
 - **Start with Windows** shows what Windows' own switch does (#27). That's read each time the menu opens, which is enough: the menu closes when the user goes to Windows' settings.
@@ -204,7 +221,7 @@ The user can make the popup and the menu smaller or bigger than Windows' scaling
 
 - **Nothing is changed until the last question is answered.** Then the running app is closed, wherever it is, and its mutex is held until the new one is in place.
 - **The old exe is replaced in one step**, by renaming the new one over it, so it's still whole if anything fails. Then it's started again, and the user can try again.
-- **An older exe doesn't replace a newer one**, since it would be called an update. To go back, uninstall first. A build without a version always counts as an update.
+- **An older exe doesn't replace a newer one**, since it would be called an update. To go back, uninstall first. A prerelease is older than its full release (#51), so someone who tries `0.2.0-rc.1` is told about `0.2.0`. A build without a version always counts as an update.
 - **Only the exe's contents are copied**, so the installed one doesn't have Windows' mark for downloads, which would make it warn again.
 - **The licenses are built in**, since the user can open the exe by itself, such as from inside the zip. Go can't build in the repo's `LICENSE` from another folder, so `internal/install` has a copy, and a test checks that they're the same.
 - **The Start menu shortcut** is how the user opens the app again after quitting it. If it can't be made, the rest still counts.
@@ -218,7 +235,7 @@ They're for installing and uninstalling, and in `internal/tray`, because they're
 - **Only one can be open.** Opening another brings it to the front. An open one also keeps its exe in use, so an update would fail.
 - **The main button is on the right**, and is lit first. For uninstalling that's Cancel. Esc backs out, and on the teams it goes back a screen.
 - **They follow Windows' scaling, but not the user's size**, which is for the popup and the menu.
-- **In light mode, the other buttons have an outline**, since their fill is hard to see on white. Quit in the menu's box has it too.
+- **In light mode, the other buttons have an outline**, since their fill is hard to see on white. The popup's and the menu's have it too.
 - **The window's title has all the text**, because screen readers can't read the picture.
 - **They're for people who aren't technical.** When something fails, they say it in plain words, with a button to try again. More advice, such as restarting the PC, only comes once that has failed too. Windows' own errors, paths and permissions aren't shown.
 - **If the window can't be made**, Windows' own message boxes ask the same, except for the teams.
@@ -232,7 +249,7 @@ They're for installing and uninstalling, and in `internal/tray`, because they're
 - **Uninstall runs `tray-young.exe --uninstall`**, which asks and says how it went on the same screens as installing (#47). Cancel is the default.
 - **The app is closed first**, with `WM_CLOSE` to its hidden window, and its mutex is held until everything is removed. Otherwise it could write its settings back. If it doesn't close, or the exe can't be moved, nothing is removed and the user can try again. After that, one part failing doesn't stop the others, and the user can try again to remove what's left.
 - **The Start menu shortcut is removed** if it opens this exe.
-- **Only the app's own files are deleted**: the exe, one left over from an update that was cut short, and `LICENSE.txt` and `OFL.txt` if their contents are ours, since the folder could be Downloads. After changing a license, add its new hash to `licenses`; a test fails until you do. The folder is only deleted if it's empty, which isn't mentioned to the user, since it's almost always the app's own, and never if it's a drive or one of the user's own, such as Downloads.
+- **Only the app's own files are deleted**: the exe, one left over from an update that was cut short, downloaded updates in the temp folder, and `LICENSE.txt` and `OFL.txt` if their contents are ours, since the folder could be Downloads. After changing a license, add its new hash to `licenses`; a test fails until you do. The folder is only deleted if it's empty, which isn't mentioned to the user, since it's almost always the app's own, and never if it's a drive or one of the user's own, such as Downloads.
 - **The exe moves itself to the temp folder**, because Windows won't delete a running program but lets it be moved within its drive. If the temp folder is on another drive, it goes next to the app's folder. A hidden PowerShell deletes it once it has ended. If that fails, an unused file stays there. Having Windows delete it on closing (`FILE_FLAG_DELETE_ON_CLOSE`) was tried, and doesn't work for a running exe.
 - **Windows' own record of the tray icon stays**, as it does for any app.
 
@@ -263,7 +280,7 @@ They're for installing and uninstalling, and in `internal/tray`, because they're
 
 - **Pushing a version tag publishes a release** (#9), such as `v0.1.0`. One with a suffix, such as `v0.1.0-rc.1`, is a prerelease, for trying the real downloads first. The tag is the only place where the version is set. Go puts it in the exe, and Installed apps shows it (#38).
 - `release.yml` runs `ci.yml` and publishes the exes that it built, so there's one set of build steps.
-- **There's a zip for each processor**, `tray-young-x64.zip` and `tray-young-arm64.zip`, with the exe, the app's license and the font's. `SHA256SUMS.txt` has their checksums. The names have no version, so that they're the same in every release.
+- **There's a zip for each processor**, `tray-young-x64.zip` and `tray-young-arm64.zip`, with the exe, the app's license and the font's. `SHA256SUMS.txt` has their checksums. The names have no version, so that they're the same in every release. **Don't change the zips' names, or the exe's in them**: every installed copy looks for those (#51).
 - **A published release can't be changed**, neither its files nor its tag. GitHub locks them. To fix a mistake, publish a new version.
 - **The exes aren't signed**, since a certificate costs money. So Windows may warn about them, which the README covers.
 - **`docs/showcase.gif`**, at the top of the README, is made in a separate, private repo of the maintainer's (#34), whose README says how. The popup and menu in it are drawn by this app's own code, with sample games. When their look changes, render it again there and copy the new file here.

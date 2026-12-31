@@ -18,6 +18,7 @@ const (
 	switchPad    = 3 // around its knob
 	buttonInset  = 2 // from a button's edge to the line around a lit one's text
 	subtextGap   = 5 // before (recommended), and before why?
+	dotGap       = 7 // from the dot to the update button's text
 	whyRoom      = 3 // from why? to the line around it when it's lit
 	glowReach    = 8 // how far the current size's glow goes, if the row has room
 
@@ -25,13 +26,17 @@ const (
 	dullAlpha  = 0x99 // and the basketball of a size that isn't the current one
 )
 
+// menuTitle is above the teams.
+const menuTitle = "Favorites"
+
 // menu draws the whole menu. teams are the user's, starts is whether the app starts
-// with Windows, size is the current size, balls has a basketball for each size shown, and
-// lit is the item that the mouse or the keyboard is on.
-func (p painter) menu(l menuLayout, teams []string, starts bool, size int, balls []*image.NRGBA, lit menuItem) {
+// with Windows, size is the current size, balls has a basketball for each size shown,
+// updating is how an update is going, and lit is the item that the mouse or the keyboard
+// is on.
+func (p painter) menu(l menuLayout, teams []string, starts bool, size int, balls []*image.NRGBA, updating updateState, lit menuItem) {
 	p.Fill(p.back)
 
-	p.write(p.fonts.notice, l.head, 0, "My teams", p.text)
+	p.write(p.fonts.notice, l.head, 0, menuTitle, p.text)
 	if lit >= 0 && lit < teamCount {
 		p.write(p.fonts.day, l.head, 2, games.Teams[lit].Name, p.text)
 	} else {
@@ -43,17 +48,34 @@ func (p painter) menu(l menuLayout, teams []string, starts bool, size int, balls
 	p.startRow(l.items[startItem], starts, lit)
 	p.sizeRow(l, size, balls, lit)
 
-	p.box(l.bar, pickerRadius, p.fill)
+	if updating != noUpdate {
+		p.updateButton(l.items[updateItem], updating, lit == updateItem)
+	}
 	clearColor := p.text
 	if len(teams) == 0 {
 		clearColor = p.dim
 	}
-	p.menuButton("Clear teams", l.items[clearItem], clearColor, lit == clearItem)
-	p.menuButton("Quit app", l.items[quitItem], p.quit, lit == quitItem)
+	p.sideButton("Clear teams", l.items[clearItem], clearColor, lit == clearItem)
+	p.sideButton("Quit app", l.items[quitItem], p.quit, lit == quitItem)
 	// See games is what most people want next, so it looks like the popup's
 	// chosen day.
-	p.box(l.items[gamesItem], dayRadius, p.text)
-	p.menuButton("See games", l.items[gamesItem], p.back, lit == gamesItem)
+	p.mainButton("See games", l.items[gamesItem], lit == gamesItem)
+}
+
+// updateButton draws the button for an update. It has the same dot as the popup's gear,
+// except while it's downloading, when it can't be picked.
+func (p painter) updateButton(box image.Rectangle, updating updateState, lit bool) {
+	text := updateTexts[updating]
+	if updating.busy() {
+		p.sideButton(text, box, p.dim, lit)
+		return
+	}
+	p.sideButton("", box, p.text, lit)
+	before := p.scale(dotSize) + p.scale(dotGap)
+	size := p.TextSize(p.fonts.day, text)
+	at := textIn(box, size.Add(image.Pt(before, 0)), 1)
+	p.dotAt(image.Pt(at.X+p.scale(dotSize)/2, box.Min.Y+box.Dy()/2))
+	p.Text(p.fonts.day, at.Add(image.Pt(before, 0)), text, p.text)
 }
 
 // menuTeam draws a team. The user's have a border, and a star like their games in
@@ -120,7 +142,7 @@ func (p painter) startRow(box image.Rectangle, on bool, lit menuItem) {
 	whyColor := p.dim
 	if lit == whyItem {
 		whyColor = p.text
-		p.outline(why.Inset(-p.scale(whyRoom)), dayRadius, tileLine, p.upcoming)
+		p.outline(why.Inset(-p.scale(whyRoom)), litRadius, tileLine, p.upcoming)
 	}
 	p.write(p.fonts.subtext, why, 0, whyText, whyColor)
 	why.Min.Y = why.Max.Y - p.scale(tileLine) // the line under it
@@ -187,8 +209,8 @@ func (p painter) sizeRow(l menuLayout, size int, balls []*image.NRGBA, lit menuI
 		box, behind := l.items[item], p.back
 		if item == lit {
 			behind = p.fill
-			p.box(box, dayRadius, behind)
-			p.outline(box, dayRadius, tileLine, p.upcoming)
+			p.box(box, litRadius, behind)
+			p.outline(box, litRadius, tileLine, p.upcoming)
 		}
 		at := image.Rectangle{Max: ball.Rect.Size()}.Add(textIn(box, ball.Rect.Size(), 1))
 		if sizes[i] == size {
@@ -249,23 +271,28 @@ func (p painter) question(menu image.Point, q questionLayout, lit menuItem) {
 
 // mainButton draws the button that most people want.
 func (p painter) mainButton(text string, box image.Rectangle, lit bool) {
-	p.box(box, pickerRadius, p.text)
+	p.box(box, buttonRadius, p.text)
 	p.menuButton(text, box, p.back, lit)
 }
 
-// sideButton draws the button next to that one.
+// sideButton draws any other button.
 func (p painter) sideButton(text string, box image.Rectangle, col color.NRGBA, lit bool) {
-	p.box(box, pickerRadius, p.fill)
-	if p.buttonLine.A > 0 {
-		p.outline(box, pickerRadius, tileLine, p.buttonLine)
-	}
+	p.plate(box)
 	p.menuButton(text, box, col, lit)
+}
+
+// plate draws such a button without its text.
+func (p painter) plate(box image.Rectangle) {
+	p.box(box, buttonRadius, p.fill)
+	if p.buttonLine.A > 0 {
+		p.outline(box, buttonRadius, tileLine, p.buttonLine)
+	}
 }
 
 // menuButton writes a button's text, with a line around it if it's lit.
 func (p painter) menuButton(text string, box image.Rectangle, col color.NRGBA, lit bool) {
 	if lit {
-		p.outline(box.Inset(p.scale(buttonInset)), dayRadius-buttonInset, tileLine, col)
+		p.outline(box.Inset(p.scale(buttonInset)), litRadius-buttonInset, tileLine, col)
 	}
 	p.write(p.fonts.day, box, 1, text, col)
 }

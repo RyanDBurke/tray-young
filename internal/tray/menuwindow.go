@@ -26,24 +26,25 @@ type menu struct {
 	picked func(item menuItem) // called when the user picks something; Quit app only counts once it's confirmed
 
 	// Only set while it's open.
-	open   bool
-	teams  []string        // the user's
-	starts bool            // the app starts with Windows
-	lit    menuItem        // the one the mouse or the keyboard is on
-	mouse  image.Point     // on the screen
-	inside bool            // the mouse is in it, and Windows will say when it leaves
-	held   image.Rectangle // where a click still picks lit; see itemUnder
-	icon   image.Rectangle
-	work   image.Rectangle
-	size   sizeChoice
-	at     image.Rectangle
-	layout menuLayout
-	dpi    int // with the size
-	fonts  fonts
-	shapes shapes
-	star   *image.NRGBA
-	balls  []*image.NRGBA // for the sizes shown
-	light  bool
+	open     bool
+	teams    []string        // the user's
+	starts   bool            // the app starts with Windows
+	updating updateState     // noUpdate if there's no button
+	lit      menuItem        // the one the mouse or the keyboard is on
+	mouse    image.Point     // on the screen
+	inside   bool            // the mouse is in it, and Windows will say when it leaves
+	held     image.Rectangle // where a click still picks lit; see itemUnder
+	icon     image.Rectangle
+	work     image.Rectangle
+	size     sizeChoice
+	at       image.Rectangle
+	layout   menuLayout
+	dpi      int // with the size
+	fonts    fonts
+	shapes   shapes
+	star     *image.NRGBA
+	balls    []*image.NRGBA // for the sizes shown
+	light    bool
 
 	asking   bool // whether to quit; see ask
 	question questionLayout
@@ -64,8 +65,9 @@ func (m *menu) create(instance windows.Handle, picked func(menuItem)) {
 // offScreen is where the mouse never is.
 var offScreen = image.Pt(math.MinInt32, math.MinInt32)
 
-// openAt opens the menu by the icon, with the user's teams and the size they picked.
-func (m *menu) openAt(icon image.Rectangle, teams []string, size int) error {
+// openAt opens the menu by the icon, with the user's teams, the size they picked, and
+// how an update is going.
+func (m *menu) openAt(icon image.Rectangle, teams []string, size int, updating updateState) error {
 	m.close()
 	if m.hwnd == 0 {
 		return errors.New("there's no menu window")
@@ -75,7 +77,7 @@ func (m *menu) openAt(icon image.Rectangle, teams []string, size int) error {
 		return err
 	}
 	*m = menu{
-		hwnd: m.hwnd, picked: m.picked, teams: teams, starts: startup.On(), lit: noItem, mouse: offScreen,
+		hwnd: m.hwnd, picked: m.picked, teams: teams, starts: startup.On(), updating: updating, lit: noItem, mouse: offScreen,
 		icon: icon, work: work, light: win.LightApps(),
 	}
 	if err := m.setSize(size); err != nil {
@@ -105,7 +107,7 @@ func (m *menu) setSize(size int) error {
 		return err
 	}
 	m.fonts.delete()
-	m.size, m.dpi, m.layout = choice, dpi, layOutMenu(choice.shown, dpi)
+	m.size, m.dpi, m.layout = choice, dpi, layOutMenu(choice.shown, m.updating != noUpdate, dpi)
 	m.question, m.why = layOutQuestion(m.layout.size, dpi), layOutWhy(m.layout.size, dpi)
 	m.at, _ = place(m.layout.size, m.icon, m.work, scale(screenGap, dpi))
 	m.fonts, m.shapes, m.star = fonts, shapes{}, art.Star(scale(starSize, dpi))
@@ -241,7 +243,7 @@ func (m *menu) wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) ui
 				m.setLit(whyKey(m.lit, key))
 				return 0
 			}
-			m.setLit(keyItem(m.lit, key, win.KeyDown(win.VK_SHIFT), m.size.shown))
+			m.setLit(keyItem(m.lit, key, win.KeyDown(win.VK_SHIFT), m.size.shown, m.updating != noUpdate))
 		}
 		return 0
 	}
@@ -301,7 +303,7 @@ func (m *menu) draw(c win.Canvas) {
 		colors = lightPalette
 	}
 	p := painter{Canvas: c, palette: colors, fonts: m.fonts, shapes: m.shapes, star: m.star, dpi: m.dpi}
-	p.menu(m.layout, m.teams, m.starts, m.size.now, m.balls, m.lit)
+	p.menu(m.layout, m.teams, m.starts, m.size.now, m.balls, m.updating, m.lit)
 	if m.asking {
 		p.question(m.layout.size, m.question, m.lit)
 	}
@@ -321,7 +323,7 @@ func (t *tray) openMenu() {
 		}
 		icon = image.Rect(int(at.X), int(at.Y), int(at.X)+1, int(at.Y)+1)
 	}
-	if t.menu.openAt(icon, t.teams, t.size) != nil {
+	if t.menu.openAt(icon, t.teams, t.size, t.updating) != nil {
 		t.plainMenu()
 	}
 }
@@ -330,7 +332,7 @@ func (t *tray) openMenu() {
 // Windows' own menu would put Quit right under the mouse, and a right-click on the
 // icon still opens it.
 func (t *tray) popupToMenu() {
-	if t.menu.openAt(t.popup.icon, t.teams, t.size) != nil {
+	if t.menu.openAt(t.popup.icon, t.teams, t.size, t.updating) != nil {
 		return
 	}
 	// Only now, because the popup had to pass the focus on to the menu.
@@ -363,6 +365,9 @@ func (t *tray) menuPicked(item menuItem) {
 		return
 	case gamesItem:
 		t.menuToPopup()
+		return
+	case updateItem:
+		t.pickUpdate()
 		return
 	case startItem:
 		if exe, err := os.Executable(); err == nil {

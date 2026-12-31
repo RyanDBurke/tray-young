@@ -28,16 +28,19 @@ const (
 	starSize      = 14 // its width
 	starLine      = 1  // around it, if it has an outline
 	starGap       = 2  // the least between the teams and the star
-	pickerRadius  = 6
-	dayRadius     = 4
+	buttonRadius  = 6
+	litRadius     = 4 // of the line inside a lit button, and of other small boxes
 	networkMargin = 2 // the least between a network and what's left of it
 	gearSize      = 16
+	dotSize       = 7 // for an update
+	dotRing       = 2 // around it, so that it stands out from the gear
+	dotInset      = 2 // from the gear's corner to its middle
 )
 
 // palette is the popup's colors.
 type palette struct {
 	back, text, dim color.NRGBA
-	fill            color.NRGBA // of a live game and the day selector
+	fill            color.NRGBA // of a live game, and of buttons
 	upcoming        color.NRGBA // of an upcoming game
 	over            color.NRGBA // of one that's over, which is fainter
 	quit            color.NRGBA // the text of Quit app, and of Quit in its question
@@ -48,6 +51,7 @@ type palette struct {
 	buttonLine      color.NRGBA // around a button that's hard to see on white
 	good            color.NRGBA // the title of a screen that says it worked
 	panel           color.NRGBA // behind where to find the app
+	dot             color.NRGBA // for an update
 }
 
 var (
@@ -55,12 +59,13 @@ var (
 		back: hex(0x12161C), text: hex(0xFFFFFF), dim: hex(0xA3ACB8),
 		fill: hex(0x232A34), upcoming: hex(0x5F6B7C), over: hex(0x343D4A), quit: hex(0xFF7B72), chipLine: color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0x66},
 		glow: hex(0xFFDC85), veil: color.NRGBA{A: 0x99}, good: hex(0x4ADE80), panel: hex(0x2C3542),
+		dot: hex(0xFF8A3D),
 	}
 	lightPalette = palette{
 		back: hex(0xFFFFFF), text: hex(0x12161C), dim: hex(0x5A6370),
 		fill: hex(0xE9EDF2), upcoming: hex(0x8A94A2), over: hex(0xCBD2DB), quit: hex(0xC62828), chipLine: color.NRGBA{A: 0x40},
 		starLine: hex(0x12161C), glow: hex(0xFFC53D), veil: color.NRGBA{A: 0x73}, good: hex(0x15803D), panel: hex(0xDCE2EA),
-		buttonLine: hex(0x8A94A2),
+		buttonLine: hex(0x8A94A2), dot: hex(0xD9480F),
 	}
 
 	black, white = hex(0x000000), hex(0xFFFFFF)
@@ -94,8 +99,9 @@ type painter struct {
 
 func (p painter) scale(size int) int { return scale(size, p.dpi) }
 
-// draw draws the whole popup, with one day chosen in the day selector.
-func (p painter) draw(v view, l layout, chosen whichDay) {
+// draw draws the whole popup, with one day chosen in the day selector. dot is whether
+// the gear has the dot for an update.
+func (p painter) draw(v view, l layout, chosen whichDay, dot bool) {
 	p.Fill(p.back)
 
 	message := l.message
@@ -106,18 +112,29 @@ func (p painter) draw(v view, l layout, chosen whichDay) {
 		p.tile(t, l.tiles[i])
 	}
 
-	p.box(l.picker, pickerRadius, p.fill)
 	for day, box := range l.days {
-		col := p.text
 		if whichDay(day) == chosen {
-			p.box(box, dayRadius, p.text)
-			col = p.back
+			p.mainButton(dayNames[day], box, false)
+		} else {
+			p.sideButton(dayNames[day], box, p.text, false)
 		}
-		p.write(p.fonts.day, box, 1, dayNames[day], col)
 	}
+	p.plate(l.gear)
 	gear := image.Pt(p.scale(gearSize), p.scale(gearSize))
 	at := textIn(l.gear, gear, 1)
 	p.shape(image.Rectangle{Min: at, Max: at.Add(gear)}, gearShape, p.text)
+	if dot {
+		p.dotAt(image.Pt(at.X+gear.X-p.scale(dotInset), at.Y+p.scale(dotInset)))
+	}
+}
+
+// dotAt draws the dot for an update on a button, with its middle at a point.
+func (p painter) dotAt(middle image.Point) {
+	size, ring := p.scale(dotSize), p.scale(dotRing)
+	at := middle.Sub(image.Pt(size/2, size/2))
+	box := image.Rectangle{Min: at, Max: at.Add(image.Pt(size, size))}
+	p.shapeOf(box.Inset(-ring), shape{kind: boxShape, radius: size/2 + ring}, p.fill)
+	p.shapeOf(box, shape{kind: boxShape, radius: size / 2}, p.dot)
 }
 
 func (p painter) tile(t tile, box image.Rectangle) {

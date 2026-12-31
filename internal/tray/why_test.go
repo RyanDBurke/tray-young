@@ -77,7 +77,7 @@ func TestWhyCoversTheMenu(t *testing.T) {
 // All along the row, a click is either on why? or on the switch, never on both.
 func TestWhyInItsRow(t *testing.T) {
 	for _, dpi := range everyDPI() {
-		l := layOutMenu(len(sizes), dpi)
+		l := layOutMenu(len(sizes), false, dpi)
 		row, why := l.items[startItem], l.items[whyItem]
 		if !why.In(row) || why.Dy() != row.Dy() {
 			t.Errorf("%d DPI: why? is at %v, in a row at %v", dpi, why, row)
@@ -98,7 +98,7 @@ func TestWhyInItsRow(t *testing.T) {
 
 func TestLayOutWhy(t *testing.T) {
 	for _, dpi := range everyDPI() {
-		l := layOutMenu(len(sizes), dpi)
+		l := layOutMenu(len(sizes), false, dpi)
 		w := layOutWhy(l.size, dpi)
 		if !w.box.In(image.Rectangle{Max: l.size}.Inset(scale(pad, dpi))) {
 			t.Errorf("%d DPI: the box is at %v, in a menu of %v", dpi, w.box, l.size)

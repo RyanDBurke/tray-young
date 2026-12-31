@@ -39,6 +39,7 @@ type popup struct {
 	// What it shows. Only set while it's open.
 	view   view
 	drawn  whichDay
+	dot    bool // on the gear, for an update
 	layout layout
 	at     image.Rectangle
 }
@@ -71,18 +72,19 @@ func (p *popup) openAt(icon image.Rectangle, byKeyboard bool, size int) error {
 	return nil
 }
 
-// update brings an open popup up to date. teams are the user's.
-func (p *popup) update(scores *refresh.Scores, teams []string) error {
+// update brings an open popup up to date. teams are the user's, and dot is whether the
+// gear has the dot for an update.
+func (p *popup) update(scores *refresh.Scores, teams []string, dot bool) error {
 	gap := scale(screenGap, p.dpi)
 	rows := roomForRows(p.work.Dy()-2*gap, p.dpi)
 	v := popupView(scoresOf(scores, p.day), p.day, clockText, teams).fit(rows)
-	if v.equal(p.view) && p.day == p.drawn {
+	if v.equal(p.view) && p.day == p.drawn && dot == p.dot {
 		return nil // nothing to redraw
 	}
 	room, daysOnTop := place(roomSize(rows, p.dpi), p.icon, p.work, gap)
 	l := layOut(v, daysOnTop, p.dpi)
 	at := shorten(room, l.size.Y, daysOnTop)
-	p.view, p.layout, p.drawn, p.at = v, l, p.day, at
+	p.view, p.layout, p.drawn, p.dot, p.at = v, l, p.day, dot, at
 	return win.ShowPopup(p.hwnd, at)
 }
 
@@ -161,5 +163,5 @@ func (p *popup) draw(c win.Canvas) {
 	if p.light {
 		colors = lightPalette
 	}
-	painter{Canvas: c, palette: colors, fonts: p.fonts, shapes: p.shapes, star: p.star, dpi: p.dpi}.draw(p.view, p.layout, p.day)
+	painter{Canvas: c, palette: colors, fonts: p.fonts, shapes: p.shapes, star: p.star, dpi: p.dpi}.draw(p.view, p.layout, p.day, p.dot)
 }

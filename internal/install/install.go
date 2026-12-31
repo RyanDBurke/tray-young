@@ -71,7 +71,7 @@ func stateOf(exe, path string) state {
 	if _, err := os.Stat(path); err != nil {
 		return notInstalled
 	}
-	if isOlder(Version(exe), Version(path)) {
+	if IsOlder(Version(exe), Version(path)) {
 		return upToDate // an old download mustn't be called an update
 	}
 	return canUpdate
@@ -190,7 +190,7 @@ func install(exe, path, lock string, teams []string) error {
 	if err := place(exe, path, patience); err != nil {
 		if running != "" {
 			release()
-			_ = launch(running)
+			_ = Launch(running, startup.Flag)
 		}
 		return err
 	}
@@ -209,7 +209,7 @@ func start(path, lock string) error {
 	if tray.IsRunning(lock) {
 		return nil
 	}
-	if err := launch(path); err != nil {
+	if err := Launch(path, startup.Flag); err != nil {
 		return err
 	}
 	for end := time.Now().Add(patience); ; time.Sleep(50 * time.Millisecond) {
@@ -222,9 +222,10 @@ func start(path, lock string) error {
 	}
 }
 
-// launch starts an exe as Windows does, so that it shows no screen of its own.
-func launch(exe string) error {
-	cmd := exec.Command(exe, startup.Flag)
+// Launch starts an exe. With startup.Flag it's the app, as when Windows starts it.
+// Without an argument it's as if the user had opened it, so it shows a screen.
+func Launch(exe string, args ...string) error {
+	cmd := exec.Command(exe, args...)
 	// Windows doesn't let a running program's current folder be deleted, and this
 	// program's may be Downloads.
 	if system, err := windows.GetSystemDirectory(); err == nil {

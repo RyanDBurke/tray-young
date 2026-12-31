@@ -126,13 +126,17 @@ func TestIsOlder(t *testing.T) {
 		{"0.9.0", "0.10.0", true},
 		{"0.3.0", "0.2.9", false},
 		{"0.2.0", "0.2.0", false},
-		{"0.2.0-rc.1", "0.2.0", false}, // near enough to install
+		{"0.2.0-rc.1", "0.2.0", true},
+		{"0.2.0", "0.2.0-rc.1", false},
+		{"0.2.0-rc.1", "0.2.0-rc.2", false}, // near enough to install
+		{"0.2.0-rc.1", "0.1.9", false},
+		{"0.2.0+dirty", "0.2.0", false},
 		{"0.1.1-0.20261230-abc+dirty", "0.2.0", true},
 		{"0.0.0-20261230-abc", "0.2.0", false}, // built without the tags, so it can be any
 		{"", "0.2.0", false},
 		{"0.2.0", "", false},
 	} {
-		if got := isOlder(tt.version, tt.than); got != tt.want {
+		if got := IsOlder(tt.version, tt.than); got != tt.want {
 			t.Errorf("%q than %q: got %v", tt.version, tt.than, got)
 		}
 	}

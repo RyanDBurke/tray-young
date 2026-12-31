@@ -88,25 +88,33 @@ func Version(exe string) string {
 	return strings.TrimPrefix(info.Main.Version, "v")
 }
 
-// isOlder reports whether one version is older than another, by its three numbers. If
-// either isn't known, which is also what 0.0.0 means, it isn't.
-func isOlder(version, than string) bool {
-	a, okA := numbers(version)
-	b, okB := numbers(than)
-	return okA && okB && slices.Compare(a, b) < 0
+// IsOlder reports whether one version is older than another, by its three numbers. If
+// those are the same, a prerelease such as 0.2.0-rc.1 is older than the full release.
+// If either isn't known, which is also what 0.0.0 means, it isn't.
+func IsOlder(version, than string) bool {
+	a, preA, okA := numbers(version)
+	b, preB, okB := numbers(than)
+	if !okA || !okB {
+		return false
+	}
+	if order := slices.Compare(a, b); order != 0 {
+		return order < 0
+	}
+	return preA && !preB
 }
 
-func numbers(version string) (n []int, ok bool) {
+// numbers returns a version's three numbers, and whether it's a prerelease of them.
+func numbers(version string) (n []int, prerelease, ok bool) {
 	version, _, _ = strings.Cut(version, "+")
-	version, _, _ = strings.Cut(version, "-")
+	version, _, prerelease = strings.Cut(version, "-")
 	for part := range strings.SplitSeq(version, ".") {
 		i, err := strconv.Atoi(part)
 		if err != nil {
-			return nil, false
+			return nil, false, false
 		}
 		n = append(n, i)
 	}
-	return n, len(n) == 3 && slices.Max(n) > 0
+	return n, prerelease, len(n) == 3 && slices.Max(n) > 0
 }
 
 // place copies exe to path, with the license files next to it, and tries for up to wait.

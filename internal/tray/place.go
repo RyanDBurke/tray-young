@@ -11,7 +11,7 @@ const (
 	tileHeight    = 46
 	tileGap       = 4
 	daysHeight    = 32
-	daysPad       = 2 // around the days and between them
+	buttonsGap    = 8 // between two buttons, and between the days
 	screenGap     = 8 // from the taskbar, the icon and the screen's sides
 )
 
@@ -32,7 +32,7 @@ type layout struct {
 	message image.Rectangle
 	empty   image.Rectangle // for the text that's there instead of games
 	tiles   []image.Rectangle
-	picker  image.Rectangle           // the day selector, and the gear
+	picker  image.Rectangle           // the row with the day selector and the gear
 	days    [dayCount]image.Rectangle // in it
 	gear    image.Rectangle           // at its right end
 }
@@ -98,7 +98,7 @@ func layOut(v view, daysOnTop bool, dpi int) layout {
 	}
 	l.size = image.Pt(width, y) // y includes the space below the last part
 
-	inside, between := l.picker.Inset(scale(daysPad, dpi)), scale(daysPad, dpi)
+	inside, between := l.picker, scale(buttonsGap, dpi)
 	l.gear = inside
 	l.gear.Min.X = l.gear.Max.X - l.gear.Dy() // square
 	inside.Max.X = l.gear.Min.X - between
