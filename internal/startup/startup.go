@@ -117,6 +117,25 @@ func Set(exe string, on bool, now time.Time) error {
 	return k.SetBinaryValue(name, mark)
 }
 
+// Remove takes the app off the list of those that start with Windows. It's for
+// uninstalling: Set only turns it off.
+func Remove() error {
+	return errors.Join(deleteValue(runKey), deleteValue(marksKey))
+}
+
+// deleteValue deletes the app's value in one of Windows' keys, if it's there.
+func deleteValue(key string) error {
+	k, err := registry.OpenKey(registry.CURRENT_USER, key, registry.SET_VALUE)
+	if err == nil {
+		defer k.Close()
+		err = k.DeleteValue(name)
+	}
+	if err == registry.ErrNotExist {
+		return nil
+	}
+	return err
+}
+
 // command is what Windows should run to start exe.
 func command(exe string) (string, error) {
 	if exe == "" {

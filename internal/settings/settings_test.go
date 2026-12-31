@@ -78,3 +78,21 @@ func TestSize(t *testing.T) {
 		t.Errorf("text instead of a number: got %d", got)
 	}
 }
+
+func TestRemove(t *testing.T) {
+	testKey(t)
+	if err := SetTeams([]string{"LAL"}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // the second time, there's nothing left
+		if err := Remove(); err != nil {
+			t.Fatal(err)
+		}
+		if got := Teams(); len(got) != 0 {
+			t.Errorf("the teams are still there: %q", got)
+		}
+	}
+	if err := SetSize(100); err != nil { // so that testKey has a key to delete
+		t.Fatal(err)
+	}
+}

@@ -201,3 +201,33 @@ func TestPathTooLong(t *testing.T) {
 	register(t, exe)
 	check(t, "after moving it to a shorter path", true, `"C:\My Apps\tray-young.exe"`)
 }
+
+func TestRemove(t *testing.T) {
+	testKeys(t)
+	if err := Remove(); err != nil {
+		t.Errorf("before it's added: %v", err)
+	}
+	register(t, exe)
+	set(t, false)
+	other := func(k registry.Key) error { return k.SetStringValue("Another app", "x") }
+	change(t, runKey, other)
+	if err := Remove(); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{runKey, marksKey} {
+		k, err := registry.OpenKey(registry.CURRENT_USER, key, registry.QUERY_VALUE)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := k.GetValue(name, nil); err != registry.ErrNotExist {
+			t.Errorf("%s still has the app: %v", key, err)
+		}
+		if _, _, err := k.GetStringValue("Another app"); key == runKey && err != nil {
+			t.Errorf("another app was removed: %v", err)
+		}
+		k.Close()
+	}
+	if err := Remove(); err != nil {
+		t.Errorf("the second time: %v", err)
+	}
+}

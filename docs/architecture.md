@@ -45,6 +45,7 @@ tray-young/
 │   │   └── font/        the popup's font and its license (#15)
 │   ├── settings/        what the user has chosen: their teams (#8), the size (#40)
 │   ├── startup/         starting with Windows (#27)
+│   ├── uninstall/       the entry in Installed apps, and removing the app (#38)
 │   └── win/             Windows API calls missing from x/sys/windows
 ├── tools/appicon/       developer tool: makes the exe's icon (#5)
 ├── docs/
@@ -116,7 +117,7 @@ The three days are fetched separately, one request at a time and today's first. 
 - **The icon is pinned outside the `^` overflow area once**, by setting `IsPromoted` where Windows records the icon (`HKCU\Control Panel\NotifyIconSettings`). That's undocumented, so if it stops working the icon just starts in the overflow. The pinned exe's path is kept in `HKCU\Software\TrayYoung`, so a user's later choice sticks, and an exe that has moved, which Windows takes for a new one, is pinned again.
 - **The first text is the app's name.** Windows gives screen readers an icon's first text and its current one together, as in "Tray Young 2 live, 1 final".
 - **Its text starts with today's games of the user's teams**: "LAL 88, PHX 91, Q3 4:44. 2 live, 1 final". Windows allows 127 characters, so teams are abbreviated, and games that don't fit are left out.
-- **One copy at a time**, by the mutex `Local\TrayYoung`. A second one exits without a word.
+- **One copy at a time**, by the mutex `Local\TrayYoung`. A second one exits without a word, unless it was started to uninstall the app (see Uninstalling).
 
 ## The popup
 
@@ -186,6 +187,18 @@ The user can make the popup and the menu smaller or bigger than Windows' scaling
 - **If saving fails**, the choice lasts until the app quits.
 - Tests use a key of their own, never the user's.
 
+## Uninstalling
+
+`internal/uninstall` does it (#38), from Windows' Installed apps. There's no installer, so the app adds itself to that list.
+
+- **The entry** is `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TrayYoung`, which needs no administrator. It's written at every start, so opening an exe that was moved or updated corrects it, and there's never a second one. Until it's opened, the entry has the old path. As with Start with Windows, the last copy run is the one that counts, so open the usual copy again after trying a build in `dist\`.
+- **It has no `InstallLocation`**, since other programs may take that for a folder that's all the app's.
+- **Uninstall runs `tray-young.exe --uninstall`**, which asks in one of Windows' message boxes. Cancel is the default. A window in the app's own look would be much more code for something seen once.
+- **The app is closed first**, with `WM_CLOSE` to its hidden window, and its mutex is held until everything is removed. Otherwise it could write its settings back. If it doesn't close, or the exe can't be moved, nothing is removed and the user can try again. After that, one part failing doesn't stop the others, and the last message says what's left.
+- **Only the app's own files are deleted**: the exe, and `LICENSE.txt` and `OFL.txt` if their contents are ours, since the folder could be Downloads. After changing a license, add its new hash to `licenses`; a test fails until you do. The folder is only deleted if it's empty, and never if it's a drive or one of the user's own, such as Downloads.
+- **The exe moves itself to the temp folder**, because Windows won't delete a running program but lets it be moved within its drive. If the temp folder is on another drive, it goes next to the app's folder. A hidden PowerShell deletes it once it has ended. If that fails, an unused file stays there. Having Windows delete it on closing (`FILE_FLAG_DELETE_ON_CLOSE`) was tried, and doesn't work for a running exe.
+- **Windows' own record of the tray icon stays**, as it does for any app.
+
 ## Dependencies
 
 - The Go standard library, plus `golang.org/x/sys` for calling Windows. Any other module needs a reason written here.
@@ -211,7 +224,7 @@ The user can make the popup and the menu smaller or bigger than Windows' scaling
 
 ## Releases
 
-- **Pushing a version tag publishes a release** (#9), such as `v0.1.0`. One with a suffix, such as `v0.1.0-rc.1`, is a prerelease, for trying the real downloads first. The tag is the only place with the version: the exe doesn't have it.
+- **Pushing a version tag publishes a release** (#9), such as `v0.1.0`. One with a suffix, such as `v0.1.0-rc.1`, is a prerelease, for trying the real downloads first. The tag is the only place where the version is set. Go puts it in the exe, and Installed apps shows it (#38).
 - `release.yml` runs `ci.yml` and publishes the exes that it built, so there's one set of build steps.
 - **There's a zip for each processor**, `tray-young-x64.zip` and `tray-young-arm64.zip`, with the exe, the app's license and the font's. `SHA256SUMS.txt` has their checksums. The names have no version, so that they're the same in every release.
 - **A published release can't be changed**, neither its files nor its tag. GitHub locks them. To fix a mistake, publish a new version.
